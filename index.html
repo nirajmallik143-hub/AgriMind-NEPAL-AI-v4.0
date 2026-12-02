@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriMind NEPAL AI v11.0 — Precision Agriculture</title>
+    <meta name="description" content="A demo-first precision agriculture dashboard for Nepal. Server-side AI is disabled by default and requires explicit configuration.">
+
+    <!-- Google Fonts: Inter & Noto Sans Devanagari for crisp Nepali typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="/assets/tailwind.css" rel="stylesheet">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@0.468.0" defer></script>
+
+    <!-- Chart.js for Telemetry & Market Trends -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+    <script src="/assets/telemetry-view.js" defer></script>
+
+    <style>
+        /* Custom subtle scrollbar and smooth transitions */
+        body {
+            background-color: #090d0b;
+            color: #f3f4f6;
+            overflow-x: hidden;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f1713;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1f3328;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #10b981;
+        }
+        .glass-panel {
+            background: rgba(16, 24, 20, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(52, 211, 153, 0.14);
+        }
+        body.light-mode {
+            background-color: #f3f7f4;
+            color: #111827;
+        }
+        body.light-mode .glass-panel {
+            background: rgba(255, 255, 255, 0.94);
+            border-color: #d1d5db;
+        }
+        body.light-mode [class*="bg-gray-950"],
+        body.light-mode [class*="bg-gray-900"] {
+            background-color: #f3f4f6 !important;
+        }
+        body.light-mode [class*="bg-gray-800"] {
+            background-color: #e5e7eb !important;
+        }
+        body.light-mode .text-white,
+        body.light-mode [class*="text-gray-200"],
+        body.light-mode [class*="text-gray-300"],
+        body.light-mode [class*="text-gray-400"] {
+            color: #1f2937 !important;
+        }
+        body.light-mode [class*="border-gray-800"],
+        body.light-mode [class*="border-gray-700"] {
+            border-color: #d1d5db !important;
+        }
+        .pulse-dot {
+            animation: pulseGlow 2s infinite;
+        }
+        #terrainViewport {
+            min-height: 18rem;
+            touch-action: pan-y;
+        }
+        #terrainFallbackCanvas,
+        #terrain3DHost {
+            width: 100%;
+            height: 18rem;
+            display: block;
+        }
+        #terrain3DHost canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+        }
+        :focus-visible {
+            outline: 3px solid #fbbf24;
+            outline-offset: 3px;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-black">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-amber-300 focus:px-4 focus:py-2 focus:text-black">
+        Skip to main content
+    </a>
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-40 glass-panel border-b border-emerald-900/50 px-4 py-3 sm:px-6">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand Identity -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-900/40">
+                    <i data-lucide="sprout" class="w-6 h-6 text-gray-950"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">AgriMind</h1>
+                        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">NEPAL AI v11.0</span>
+                    </div>
+                    <p class="text-xs text-emerald-400/80" data-i18n="subtitle">Precision Agriculture • Demo</p>
+                </div>
+            </div>
+
+            <!-- Agro-Ecological Zone Selector & Language Toggle -->
+            <div class="flex min-w-0 flex-wrap items-center justify-start gap-2 sm:gap-3">
+                <!-- Zone Selector -->
+                <div class="relative">
+                    <select id="zoneSelector" aria-label="Choose illustrative agro-ecological demo profile" onchange="switchZone(this.value)" class="appearance-none bg-emerald-950/80 text-emerald-200 text-xs sm:text-sm font-medium rounded-xl pl-3 pr-8 py-2 border border-emerald-700/50 focus:outline-none focus:border-emerald-400 cursor-pointer">
+                        <option value="terai" data-i18n="zoneTerai">🌾 Terai Plains (Chitwan / Jhapa)</option>
+                        <option value="midhills" selected data-i18n="zoneMidHills">⛰️ Mid-Hills (Kavre / Kaski)</option>
+                        <option value="himalaya" data-i18n="zoneHimalaya">🏔️ High Himalaya (Mustang / Jumla)</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-emerald-400 absolute right-2.5 top-2.5 pointer-events-none"></i>
+                </div>
+
+                <!-- Language Toggle (EN / नेपाली) -->
+                <button id="langToggle" onclick="toggleLanguage()" class="px-3 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 text-xs sm:text-sm font-semibold text-amber-300 border border-amber-500/30 transition flex items-center gap-1.5 shadow-sm">
+                    <i data-lucide="languages" class="w-4 h-4"></i>
+                    <span id="langLabel">नेपाली</span>
+                </button>
+                <button id="themeToggle" onclick="toggleTheme()" aria-label="Switch to light mode" title="Switch to light mode" class="px-3 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 text-xs sm:text-sm font-semibold text-amber-300 border border-gray-700 transition flex items-center gap-1.5 shadow-sm">
+                    <i data-lucide="sun" class="w-4 h-4" aria-hidden="true"></i>
+                    <span id="themeLabel">Light</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <section class="max-w-7xl w-full mx-auto px-4 pt-4 sm:px-6" aria-labelledby="accountTitle">
+        <div class="glass-panel rounded-2xl border border-gray-800 p-4 sm:p-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 id="accountTitle" class="text-sm font-bold text-white" data-i18n="accountTitle">Farmer account</h2>
+                    <p id="accountStatus" class="mt-1 text-xs text-gray-300" role="status" aria-live="polite">Checking account session…</p>
+                </div>
+                <button id="accountLogout" type="button" onclick="logoutAccount()" class="hidden rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs font-semibold text-gray-200 hover:bg-gray-800">
+                    <span data-i18n="accountSignout">Sign out</span>
+                </button>
+            </div>
+            <form id="accountForm" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" onsubmit="submitAccount(event)">
+                <label id="accountNameWrap" class="hidden text-xs text-gray-300">
+                    <span class="mb-1 block" data-i18n="accountName">Name</span>
+                    <input id="accountName" name="name" type="text" maxlength="80" autocomplete="name" class="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none">
+                </label>
+                <label class="text-xs text-gray-300">
+                    <span class="mb-1 block" data-i18n="accountEmail">Email</span>
+                    <input id="accountEmail" name="email" type="email" maxlength="254" autocomplete="username" required class="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none">
+                </label>
+                <label class="text-xs text-gray-300">
+                    <span class="mb-1 block" data-i18n="accountPassword">Password (12+ characters)</span>
+                    <input id="accountPassword" name="password" type="password" minlength="12" maxlength="128" autocomplete="current-password" required class="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none">
+                </label>
+                <div class="flex flex-wrap items-end gap-2">
+                    <button id="accountSubmit" type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500">
+                        <span data-i18n="accountLogin">Sign in</span>
+                    </button>
+                    <button id="accountSwitch" type="button" onclick="toggleAccountMode()" class="rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs font-semibold text-gray-200 hover:bg-gray-800">
+                        <span data-i18n="accountSwitchToRegister">Create farmer account</span>
+                    </button>
+                </div>
+            </form>
+            <p class="mt-2 text-[11px] text-gray-400" data-i18n="accountRoleNote">New registrations receive the farmer role. Email is not verified and password recovery is unavailable; an administrator assigns agronomist/admin roles.</p>
+        </div>
+    </section>
+
+    <aside class="max-w-7xl w-full mx-auto px-4 pt-4 sm:px-6" role="status" aria-live="polite">
+        <div class="rounded-2xl border border-amber-500/40 bg-amber-950/50 px-4 py-3 text-xs sm:text-sm text-amber-100">
+            <strong data-i18n="demoBannerTitle">DEMO MODE — SUMMARY VALUES ARE NOT LIVE.</strong>
+            <span data-i18n="demoBannerText">Dashboard summary readings are illustrative. The chart starts with sample data and switches only to authenticated, stored sensor history when you select a farm. Market, weather, and terrain use external sources only when available. This dashboard sends no pump or valve commands.</span>
+        </div>
+    </aside>
+
+    <!-- Notification Banner / Toast Message Box -->
+    <div id="toastBox" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-50 hidden max-w-sm glass-panel border-emerald-400/50 rounded-2xl p-4 shadow-2xl transition-all duration-300">
+        <div class="flex items-start gap-3">
+            <div class="p-2 rounded-xl bg-emerald-500/20 text-emerald-400">
+                <i data-lucide="bell-ring" class="w-5 h-5"></i>
+            </div>
+            <div class="flex-1">
+                <h4 id="toastTitle" class="text-sm font-bold text-white">System Update</h4>
+                <p id="toastMsg" class="text-xs text-gray-300 mt-0.5">Demo action only; no hardware is connected.</p>
+            </div>
+            <button onclick="hideToast()" aria-label="Dismiss notification" class="text-gray-400 hover:text-white">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Dashboard Container -->
+    <main id="main-content" class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:px-6 space-y-6">
+
+        <!-- Clearly labelled illustrative demo profile -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <!-- Soil Moisture -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-400" data-i18n="soilMoisture">Soil Moisture</span>
+                    <span class="p-1.5 rounded-lg bg-sky-500/15 text-sky-400"><i data-lucide="droplets" class="w-4 h-4"></i></span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="metricMoisture" class="text-2xl sm:text-3xl font-bold text-white">64%</span>
+                    <span id="metricMoistureStatus" class="text-xs text-emerald-400 font-medium">Optimal</span>
+                </div>
+                <div class="w-full bg-gray-800 h-1.5 rounded-full mt-3 overflow-hidden">
+                    <div id="barMoisture" class="bg-sky-400 h-full rounded-full transition-all duration-500" style="width: 64%"></div>
+                </div>
+            </div>
+
+            <!-- Soil NPK & pH -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-400" data-i18n="soilHealth">Soil pH & NPK</span>
+                    <span class="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-400"><i data-lucide="flask-conical" class="w-4 h-4"></i></span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="metricPh" class="text-2xl sm:text-3xl font-bold text-white">6.5</span>
+                    <span id="metricNpk" class="text-xs text-amber-300 font-medium">N:72 P:48 K:61</span>
+                </div>
+                <p id="metricSoilNote" class="text-[11px] text-gray-400 mt-2">Loamy Terrace • Balanced</p>
+            </div>
+
+            <!-- Microclimate & Altitude -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-400" data-i18n="microclimate">Microclimate</span>
+                    <span class="p-1.5 rounded-lg bg-amber-500/15 text-amber-400"><i data-lucide="cloud-sun" class="w-4 h-4"></i></span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="metricTemp" class="text-2xl sm:text-3xl font-bold text-white" aria-live="polite">—</span>
+                    <span id="metricAlt" class="text-xs text-gray-400 font-medium">Forecast area</span>
+                </div>
+                <label for="weatherLocation" class="mt-2 text-[11px] text-gray-400" data-i18n="forecastLocation">Representative forecast location</label>
+                <select id="weatherLocation" onchange="loadWeather()" class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-1 text-xs text-gray-200">
+                    <option value="bharatpur" data-i18n="weatherBharatpur">Bharatpur, Chitwan</option>
+                    <option value="dhulikhel" selected data-i18n="weatherDhulikhel">Dhulikhel, Kavre</option>
+                    <option value="pokhara" data-i18n="weatherPokhara">Pokhara, Kaski</option>
+                    <option value="jomsom" data-i18n="weatherJomsom">Jomsom, Mustang</option>
+                </select>
+                <p id="metricWeatherNote" class="text-[11px] text-emerald-400 mt-2" role="status" aria-live="polite">Waiting for the area forecast…</p>
+            </div>
+
+            <!-- Device status and local-only irrigation simulation -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-400" data-i18n="autoNode">Device Status</span>
+                    <span class="flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
+                        DEMO ONLY
+                    </span>
+                </div>
+                <div class="mt-3">
+                    <div class="text-sm font-bold text-white" id="nodeActionTitle">Demo only — no hardware connected</div>
+                    <p class="text-[11px] text-gray-400 mt-0.5" id="nodeBattery">No sensor or actuator connected</p>
+                </div>
+                <button onclick="triggerIrrigationCycle()" class="mt-2.5 w-full py-1.5 px-3 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition flex items-center justify-center gap-1.5" aria-label="Run a local irrigation simulation only; this does not control a pump or valve">
+                    <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                    <span data-i18n="pulseIrrigate">Simulate irrigation (demo)</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Primary Interactive Workspace: 2 Columns on Desktop -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Left Column (7 cols): AI Vision Crop Doctor + Autonomous Krishi Sahayak -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- 1. Cautious crop image review -->
+                <div class="glass-panel rounded-3xl p-5 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <div class="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-400">
+                                <i data-lucide="scan-line" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-bold text-white" data-i18n="visionTitle">AI Crop Image Review</h2>
+                                <p class="text-xs text-gray-400" data-i18n="visionDesc">AI can describe visible signs, but cannot confirm disease from an image alone</p>
+                            </div>
+                        </div>
+                        <span class="text-[11px] px-2.5 py-1 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Server-side AI • configure to enable</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                        <!-- Upload / Camera Dropzone -->
+                        <label for="cropImageInput" class="group relative flex flex-col items-center justify-center h-48 rounded-2xl border-2 border-dashed border-emerald-700/60 hover:border-emerald-400 bg-emerald-950/20 cursor-pointer transition overflow-hidden">
+                            <img id="cropPreviewImg" class="hidden w-full h-full object-cover" alt="Uploaded crop preview">
+                            <div id="uploadPlaceholder" class="flex flex-col items-center text-center p-4">
+                                <div class="w-11 h-11 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center mb-2 group-hover:scale-110 transition">
+                                    <i data-lucide="camera" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-xs font-semibold text-emerald-200" data-i18n="uploadBtn">Tap to Capture or Upload Leaf</span>
+                                <span class="text-[11px] text-gray-400 mt-1">JPEG, PNG, or WebP • up to 3 MB</span>
+                            </div>
+                            <input id="cropImageInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleCropImageUpload(event)">
+                        </label>
+
+                        <!-- Quick Sample Presets & Analyze Trigger -->
+                        <div class="space-y-3">
+                            <div class="text-xs font-semibold text-gray-300" data-i18n="quickScan">Ask about a crop issue (no sample diagnosis):</div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="askCropQuestion('possible late blight in potato')" class="p-2.5 rounded-xl bg-gray-900/90 hover:bg-emerald-950/60 border border-gray-800 hover:border-emerald-600/50 text-left transition">
+                                    <div class="text-xs font-bold text-amber-300">🥔 Possible potato blight</div>
+                                    <div class="text-[10px] text-gray-400">Question prompt only</div>
+                                </button>
+                                <button onclick="askCropQuestion('possible fall armyworm damage in maize')" class="p-2.5 rounded-xl bg-gray-900/90 hover:bg-emerald-950/60 border border-gray-800 hover:border-emerald-600/50 text-left transition">
+                                    <div class="text-xs font-bold text-emerald-300">🌽 Possible maize pest</div>
+                                    <div class="text-[10px] text-gray-400">Question prompt only</div>
+                                </button>
+                                <button onclick="askCropQuestion('possible blast symptoms in paddy')" class="p-2.5 rounded-xl bg-gray-900/90 hover:bg-emerald-950/60 border border-gray-800 hover:border-emerald-600/50 text-left transition">
+                                    <div class="text-xs font-bold text-sky-300">🌾 Possible paddy blast</div>
+                                    <div class="text-[10px] text-gray-400">Question prompt only</div>
+                                </button>
+                                <button onclick="askCropQuestion('possible cardamom disease symptoms')" class="p-2.5 rounded-xl bg-gray-900/90 hover:bg-emerald-950/60 border border-gray-800 hover:border-emerald-600/50 text-left transition">
+                                    <div class="text-xs font-bold text-rose-300">🌿 Possible cardamom disease</div>
+                                    <div class="text-[10px] text-gray-400">Question prompt only</div>
+                                </button>
+                            </div>
+                            <button id="analyzeImageBtn" onclick="analyzeUploadedCrop()" disabled class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 disabled:bg-gray-800 disabled:text-gray-500 text-gray-950 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/30">
+                                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                                <span data-i18n="diagnoseBtn">Ask AI about this image</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Diagnosis Output Panel -->
+                    <div id="diagnosisResultBox" class="hidden mt-4 p-4 rounded-2xl bg-gray-950/90 border border-emerald-500/30 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                                <i data-lucide="shield-check" class="w-4 h-4"></i> AI response • not a confirmed diagnosis
+                            </span>
+                            <button onclick="copyDiagnosis()" aria-label="Copy AI response" class="text-xs text-gray-400 hover:text-white flex items-center gap-1">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
+                            </button>
+                        </div>
+                        <div id="diagnosisContent" role="status" aria-live="polite" class="text-xs sm:text-sm text-gray-200 leading-relaxed whitespace-pre-line"></div>
+                    </div>
+                </div>
+
+                <!-- 2. Krishi Sahayak assistant -->
+                <div class="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <div class="p-2.5 rounded-2xl bg-amber-500/20 text-amber-400">
+                                <i data-lucide="bot" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-bold text-white" data-i18n="advisorTitle">Krishi Sahayak — AI Agriculture Assistant</h2>
+                                <p class="text-xs text-gray-400" data-i18n="advisorDesc">Ask in Nepali or English. Verify high-risk decisions with an agronomist.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Prompt Pills -->
+                    <div class="flex flex-wrap gap-2 mb-3">
+                        <button onclick="askQuickPrompt('How to prepare organic Jholmol bio-fertilizer for hill vegetables?')" class="text-xs px-3 py-1.5 rounded-full bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/40 transition">
+                            🧪 Jholmol Recipe
+                        </button>
+                        <button onclick="askQuickPrompt('नेपाल सरकारको कृषि अनुदान र सहुलियतपूर्ण कर्जा कसरी लिने?')" class="text-xs px-3 py-1.5 rounded-full bg-amber-950/60 hover:bg-amber-900/60 text-amber-300 border border-amber-700/40 transition">
+                            🇳🇵 सरकारी कृषि अनुदान
+                        </button>
+                        <button onclick="askQuickPrompt('Best high-yield off-season tomato farming setup in plastic tunnel for Mid-Hills?')" class="text-xs px-3 py-1.5 rounded-full bg-sky-950/60 hover:bg-sky-900/60 text-sky-300 border border-sky-700/40 transition">
+                            🍅 Tunnel Farming Plan
+                        </button>
+                    </div>
+
+                    <!-- Chat Feed -->
+                    <div id="chatFeed" role="log" aria-live="polite" aria-relevant="additions text" class="h-60 overflow-y-auto rounded-2xl bg-gray-950/80 border border-gray-800/90 p-4 space-y-3 mb-3">
+                        <div class="flex items-start gap-2.5">
+                            <div class="w-7 h-7 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                                <i data-lucide="sprout" class="w-4 h-4"></i>
+                            </div>
+                            <div class="bg-gray-900 rounded-2xl rounded-tl-none p-3 text-xs sm:text-sm text-gray-200 border border-gray-800">
+                                नमस्ते! I am <strong>AgriMind Sahayak</strong>. I can discuss general crop and soil questions. I do not have live market prices, weather, or connected farm devices.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Input Form -->
+                    <form onsubmit="handleChatSubmit(event)" class="flex gap-2">
+                        <input id="chatInput" type="text" maxlength="2000" placeholder="Type your farming question (English / नेपाली)..." class="min-w-0 flex-1 bg-gray-950 border border-gray-700 focus:border-emerald-400 rounded-2xl px-4 py-3 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none" aria-label="Farming question">
+                        <button type="submit" id="chatSendBtn" class="px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 shrink-0">
+                            <span data-i18n="askBtn">Ask AI</span>
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Column (5 cols): market availability, demo chart, device status -->
+            <div class="lg:col-span-5 space-y-6">
+
+                <!-- 1. Market feed status -->
+                <div class="glass-panel rounded-3xl p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <div class="p-2.5 rounded-2xl bg-sky-500/20 text-sky-400">
+                                <i data-lucide="trending-up" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-bold text-white" data-i18n="marketTitle">Market Prices</h2>
+                                <p class="text-xs text-gray-400">Verified source and date required</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="marketTable" class="space-y-2.5">
+                        <div class="rounded-2xl border border-gray-800 bg-gray-950/75 p-4 text-sm text-gray-300" role="status">
+                            Loading the official Kalimati market feed…
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Farm-scoped sensor history; demo series is never presented as live -->
+                <div class="glass-panel rounded-3xl p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h3 id="telemetryTitle" class="text-sm sm:text-base font-bold text-white" data-i18n="telemetryTitle">Illustrative Soil Moisture Trend</h3>
+                            <p id="telemetryDescription" class="text-xs text-gray-400" data-i18n="telemetryDemoNote">Illustrative sample series only; not sensor telemetry or a yield forecast.</p>
+                        </div>
+                        <span id="telemetryBadge" class="text-xs font-bold text-amber-300">DEMO</span>
+                    </div>
+                    <label id="telemetryFarmWrap" class="hidden mt-3 flex flex-wrap items-end gap-2 text-xs text-gray-300">
+                        <span class="min-w-[7rem] flex-1">
+                            <span class="mb-1 block" data-i18n="telemetryFarmLabel">Farm sensor history</span>
+                            <select id="telemetryFarmSelector" class="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" disabled onchange="loadTelemetryHistory()">
+                                <option value="" data-i18n="telemetryChooseFarm">Choose a farm…</option>
+                            </select>
+                        </span>
+                        <button id="telemetryRefresh" type="button" class="rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs font-semibold text-gray-200 hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50" data-i18n="telemetryRefresh" onclick="loadTelemetryHistory()" disabled>
+                            Refresh history
+                        </button>
+                    </label>
+                    <p id="telemetryStatus" class="mt-2 text-xs text-gray-400" role="status" aria-live="polite" data-i18n="telemetrySignedOut">Sign in and select a farm to load stored sensor history. The demo series is not live.</p>
+                    <div class="h-48 w-full">
+                        <canvas id="telemetryChart" class="block h-full w-full max-w-full" role="img" aria-label="Illustrative sample moisture trend; not live sensor data"></canvas>
+                    </div>
+                    <ol id="telemetryHistoryList" class="hidden mt-3 grid grid-cols-1 gap-1 text-xs text-gray-300 sm:grid-cols-2" aria-label="Recent stored sensor readings"></ol>
+                </div>
+
+                <!-- 3. Device connection status -->
+                <div class="glass-panel rounded-3xl p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                            <i data-lucide="cpu" class="w-4 h-4 text-emerald-400"></i>
+                            <span data-i18n="autoOpsTitle">Farm Operations</span>
+                        </h3>
+                        <span class="text-[11px] text-amber-300 font-semibold">Not connected</span>
+                    </div>
+                    <div id="opsQueue" class="space-y-2">
+                        <p class="rounded-xl bg-gray-950/70 border border-gray-800/70 p-3 text-xs text-gray-300">
+                            No device schedule is configured. This dashboard cannot operate farm equipment.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <section class="grid grid-cols-1 xl:grid-cols-2 gap-6" aria-label="Transparent farm planning tools">
+            <div class="glass-panel rounded-3xl p-5 sm:p-6">
+                <h2 class="text-base sm:text-lg font-bold text-white" data-i18n="irrigationPlanner">Irrigation planning estimate</h2>
+                <p class="mt-1 text-xs text-gray-400" data-i18n="irrigationPlannerHelp">Use measured soil and forecast inputs. This is planning only and never controls equipment.</p>
+                <form id="irrigationPlanForm" class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3" onsubmit="submitIrrigationPlan(event)">
+                    <label class="text-xs text-gray-300" for="planCrop"><span data-i18n="crop">Crop</span>
+                        <select id="planCrop" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                            <option value="potato" data-i18n="cropPotato">Potato</option><option value="maize" data-i18n="cropMaize">Maize</option><option value="paddy" data-i18n="cropPaddy">Paddy</option><option value="cardamom" data-i18n="cropCardamom">Cardamom</option><option value="other" data-i18n="cropOther">Other</option>
+                        </select>
+                    </label>
+                    <label class="text-xs text-gray-300" for="planStage"><span data-i18n="growthStage">Growth stage</span>
+                        <select id="planStage" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                            <option value="establishment" data-i18n="stageEstablishment">Establishment</option><option value="vegetative" selected data-i18n="stageVegetative">Vegetative</option><option value="flowering" data-i18n="stageFlowering">Flowering</option><option value="fruiting" data-i18n="stageFruiting">Fruiting / grain filling</option><option value="maturity" data-i18n="stageMaturity">Maturity</option>
+                        </select>
+                    </label>
+                    <label class="text-xs text-gray-300" for="planMoisture"><span data-i18n="measuredMoisture">Measured soil moisture (%)</span>
+                        <input id="planMoisture" type="number" min="0" max="100" step="0.1" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                    </label>
+                    <label class="text-xs text-gray-300" for="planTarget"><span data-i18n="targetMoisture">Crop-stage target moisture (%)</span>
+                        <input id="planTarget" type="number" min="0" max="100" step="0.1" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                    </label>
+                    <label class="text-xs text-gray-300" for="planCapacity"><span data-i18n="rootWaterCapacity">Root-zone available water (mm)</span>
+                        <input id="planCapacity" type="number" min="1" max="500" step="0.1" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                    </label>
+                    <label class="text-xs text-gray-300" for="planRain"><span data-i18n="effectiveRain">Effective rainfall next 24h (mm)</span>
+                        <input id="planRain" type="number" min="0" max="500" step="0.1" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                    </label>
+                    <label class="text-xs text-gray-300" for="planArea"><span data-i18n="fieldArea">Field area (m²)</span>
+                        <input id="planArea" type="number" min="1" max="1000000" step="1" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                    </label>
+                    <label class="text-xs text-gray-300" for="planEfficiency"><span data-i18n="deliveryEfficiency">Delivery efficiency (%)</span>
+                        <input id="planEfficiency" type="number" min="1" max="100" step="1" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                    </label>
+                    <label class="text-xs text-gray-300 sm:col-span-2" for="planWater"><span data-i18n="availableWater">Available irrigation water (L)</span>
+                        <input id="planWater" type="number" min="0" max="1000000000" step="1" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                    </label>
+                    <button id="irrigationPlanButton" type="submit" class="sm:col-span-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600" data-i18n="calculatePlan">Calculate planning estimate</button>
+                </form>
+                <div id="irrigationPlanResult" class="mt-4 rounded-xl border border-gray-700 bg-gray-950/70 p-3 text-sm text-gray-200" role="status" aria-live="polite" data-i18n="planningNotCalculated">No estimate calculated.</div>
+            </div>
+
+            <div class="glass-panel rounded-3xl p-5 sm:p-6">
+                <h2 class="text-base sm:text-lg font-bold text-white" data-i18n="yieldScenario">Yield scenario calculator</h2>
+                <p class="mt-1 text-xs text-gray-400" data-i18n="yieldScenarioHelp">Enter a documented yield range. This scales your inputs; it is not an independent crop forecast.</p>
+                <form id="yieldScenarioForm" class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3" onsubmit="submitYieldScenario(event)">
+                    <label class="text-xs text-gray-300" for="yieldCrop"><span data-i18n="crop">Crop</span>
+                        <select id="yieldCrop" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                            <option value="potato" data-i18n="cropPotato">Potato</option><option value="maize" data-i18n="cropMaize">Maize</option><option value="paddy" data-i18n="cropPaddy">Paddy</option><option value="cardamom" data-i18n="cropCardamom">Cardamom</option><option value="other" data-i18n="cropOther">Other</option>
+                        </select>
+                    </label>
+                    <label class="text-xs text-gray-300" for="yieldSeason"><span data-i18n="season">Season</span>
+                        <input id="yieldSeason" type="text" maxlength="80" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                    </label>
+                    <label class="text-xs text-gray-300" for="yieldArea"><span data-i18n="fieldArea">Field area (m²)</span>
+                        <input id="yieldArea" type="number" min="1" max="1000000" step="1" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                    </label>
+                    <label class="text-xs text-gray-300" for="yieldSource"><span data-i18n="yieldSource">Yield source / basis</span>
+                        <input id="yieldSource" type="text" minlength="3" maxlength="200" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                    </label>
+                    <label class="text-xs text-gray-300" for="yieldLow"><span data-i18n="lowYield">Low yield (kg/ha)</span>
+                        <input id="yieldLow" type="number" min="0" max="100000" step="0.1" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                    </label>
+                    <label class="text-xs text-gray-300" for="yieldExpected"><span data-i18n="expectedYield">Expected yield (kg/ha)</span>
+                        <input id="yieldExpected" type="number" min="0" max="100000" step="0.1" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                    </label>
+                    <label class="text-xs text-gray-300 sm:col-span-2" for="yieldHigh"><span data-i18n="highYield">High yield (kg/ha)</span>
+                        <input id="yieldHigh" type="number" min="0" max="100000" step="0.1" required class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-950 px-2 py-2 text-sm text-gray-100">
+                    </label>
+                    <button type="submit" class="sm:col-span-2 rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600" data-i18n="calculateScenario">Calculate range</button>
+                </form>
+                <div id="yieldScenarioResult" class="mt-4 rounded-xl border border-gray-700 bg-gray-950/70 p-3 text-sm text-gray-200" role="status" aria-live="polite" data-i18n="scenarioNotCalculated">No scenario calculated.</div>
+            </div>
+        </section>
+
+        <section class="glass-panel rounded-3xl p-5 sm:p-6" aria-labelledby="terrainTitle">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 id="terrainTitle" class="text-base sm:text-lg font-bold text-white" data-i18n="terrainTitle">Kavre / Kaski regional terrain</h2>
+                    <p class="mt-1 text-xs text-gray-400" data-i18n="terrainDescription">Elevation model sample only; not a surveyed farm boundary or plot-level elevation.</p>
+                </div>
+                <label for="terrainSite" class="text-xs text-gray-300"><span data-i18n="terrainSite">Terrain site</span>
+                    <select id="terrainSite" onchange="loadTerrain()" class="mt-1 rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-gray-100">
+                        <option value="kavre" data-i18n="terrainKavre">Dhulikhel area, Kavre</option>
+                        <option value="kaski" data-i18n="terrainKaski">Pokhara area, Kaski</option>
+                    </select>
+                </label>
+            </div>
+            <p id="terrainStatus" class="mt-3 text-xs text-emerald-300" role="status" aria-live="polite">Loading elevation model…</p>
+            <div id="terrainViewport" class="relative mt-3 overflow-hidden rounded-2xl border border-gray-700 bg-gray-950">
+                <canvas id="terrainFallbackCanvas" aria-label="2D shaded relief fallback for regional elevation data"></canvas>
+                <div id="terrain3DHost" class="absolute inset-0 hidden" tabindex="0" role="group" aria-label="Interactive 3D terrain; drag or use arrow keys to rotate, scroll or use plus and minus to zoom"></div>
+            </div>
+            <p id="terrainMetadata" class="mt-2 text-[11px] text-gray-400"></p>
+        </section>
+    </main>
+
+    <!-- Footer with MIT License & Copyright -->
+    <footer class="glass-panel border-t border-emerald-900/40 mt-10 py-5 px-4 sm:px-6">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-400">
+            <div class="flex items-center gap-2">
+                <span class="font-bold text-emerald-400">AgriMind NEPAL AI v11.0</span>
+                <span>•</span>
+                <span>Built for Nepali Farmers 🇳🇵</span>
+            </div>
+            <div class="flex items-center gap-3 font-mono text-[11px] text-gray-300">
+                <span class="px-2 py-0.5 rounded bg-gray-900 border border-gray-700">MIT License</span>
+                <span>© 2026 Niraj Mallik @hub</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Application Logic & Gemini API Integration -->
+    <script>
+        // ==========================================
+        // 1. STATE & NEPAL AGRO-ECOLOGICAL PROFILES
+        // ==========================================
+        let currentLang = 'en';
+        let currentZone = 'midhills';
+        let uploadedImageBase64 = null;
+        let uploadedImageMime = 'image/jpeg';
+        let telemetryChartInstance = null;
+        let storedTelemetryReadings = [];
+        let telemetryFarms = [];
+        let telemetryState = 'signed_out';
+        let telemetryFarmName = '';
+        let telemetryRequestSequence = 0;
+        let latestWeather = null;
+        let latestMarket = null;
+        let latestTerrain = null;
+        let latestIrrigationPlan = null;
+        let latestYieldScenario = null;
+        let weatherRequestId = 0;
+        let terrainRequestId = 0;
+        let currentUser = null;
+        let accountMode = 'login';
+        const chatHistory = [];
+
+        const zoneProfiles = {
+            terai: {
+                moisture: 71,
+                moistureStatus: 'Illustrative demo value',
+                ph: '6.8',
+                npk: 'N:80 P:52 K:66',
+                soilNote: 'Illustrative Terai profile • Chitwan/Jhapa'
+            },
+            midhills: {
+                moisture: 64,
+                moistureStatus: 'Illustrative demo value',
+                ph: '6.5',
+                npk: 'N:72 P:48 K:61',
+                soilNote: 'Illustrative Mid-Hills profile • Kavre/Kaski'
+            },
+            himalaya: {
+                moisture: 52,
+                moistureStatus: 'Illustrative demo value',
+                ph: '6.2',
+                npk: 'N:65 P:55 K:70',
+                soilNote: 'Illustrative High-Himalaya profile • Mustang/Jumla'
+            }
+        };
+
+        const i18n = {
+            en: {
+                subtitle: 'Precision Agriculture • Demo',
+                accountTitle: 'Farmer account',
+                accountLoading: 'Checking account session…',
+                accountSignedOut: 'Signed out. Sign in or create a farmer account.',
+                accountSignout: 'Sign out',
+                accountName: 'Name',
+                accountEmail: 'Email',
+                accountPassword: 'Password (12+ characters)',
+                accountLogin: 'Sign in',
+                accountRegister: 'Create account',
+                accountSwitchToRegister: 'Create farmer account',
+                accountSwitchToLogin: 'Already registered? Sign in',
+                accountRoleNote: 'New registrations receive the farmer role. Email is not verified and password recovery is unavailable; an administrator assigns agronomist/admin roles.',
+                accountSessionUnavailable: 'Account service is unavailable. Configure and migrate the database before signing in.',
+                demoBannerTitle: 'DEMO MODE — SUMMARY VALUES ARE NOT LIVE.',
+                demoBannerText: 'Dashboard summary readings are illustrative. The chart starts with sample data and switches only to authenticated, stored sensor history when you select a farm. Market, weather, and terrain use external sources only when available. This dashboard sends no pump or valve commands.',
+                soilMoisture: 'Soil Moisture',
+                soilHealth: 'Soil pH & NPK',
+                microclimate: 'Microclimate',
+                forecastLocation: 'Representative forecast location',
+                autoNode: 'Device Status',
+                pulseIrrigate: 'Simulate irrigation (demo)',
+                visionTitle: 'AI Crop Image Review',
+                visionDesc: 'AI can describe visible signs, but cannot confirm disease from an image alone',
+                uploadBtn: 'Tap to Capture or Upload Leaf',
+                quickScan: 'Ask about a crop issue (no sample diagnosis):',
+                diagnoseBtn: 'Ask AI about this image',
+                advisorTitle: 'Krishi Sahayak — AI Agriculture Assistant',
+                advisorDesc: 'Ask in Nepali or English. Verify high-risk decisions with an agronomist.',
+                askBtn: 'Ask AI',
+                marketTitle: 'Market Prices',
+                telemetryTitle: 'Illustrative Soil Moisture Trend',
+                telemetryDemoNote: 'Illustrative sample series only; not sensor telemetry or a yield forecast.',
+                telemetryFarmLabel: 'Farm sensor history',
+                telemetryChooseFarm: 'Choose a farm…',
+                telemetryRefresh: 'Refresh history',
+                telemetrySignedOut: 'Sign in and select a farm to load stored sensor history. The demo series is not live.',
+                telemetryLoadingFarms: 'Loading farms available to this account…',
+                telemetryFarmError: 'Farm list unavailable. The illustrative series remains displayed.',
+                telemetryNoFarms: 'No farms are associated with this account. The illustrative series remains displayed.',
+                telemetrySelectFarm: 'Choose a farm to request its stored soil-moisture readings.',
+                telemetryLoadingHistory: 'Loading stored soil-moisture readings…',
+                telemetryHistoryError: 'Stored readings are unavailable. The illustrative series remains displayed.',
+                telemetryNoReadings: 'No soil-moisture readings were stored for this farm in the last seven days. The illustrative series remains displayed.',
+                telemetryStoredTitle: 'Stored Sensor Soil-Moisture History',
+                telemetryStoredNote: 'Sensor-reported values; calibration basis is unknown. Do not use these percentages directly in irrigation planning.',
+                telemetryStoredBadge: 'STORED DATA',
+                demoBadge: 'DEMO',
+                telemetryStoredDataset: 'Reported soil moisture (%)',
+                telemetryDemoDataset: 'Illustrative demo moisture (%)',
+                telemetryLoadedPrefix: 'Stored readings for',
+                telemetryLatestObserved: 'Latest observation',
+                telemetryListLabel: 'Recent stored sensor readings',
+                telemetryChartUnavailable: 'Chart library unavailable; recent stored readings are listed below.',
+                telemetryDemoChartUnavailable: 'Chart library unavailable; the illustrative chart cannot be shown.',
+                autoOpsTitle: 'Farm Operations',
+                irrigationPlanner: 'Irrigation planning estimate',
+                irrigationPlannerHelp: 'Use measured soil and forecast inputs. This is planning only and never controls equipment.',
+                crop: 'Crop',
+                growthStage: 'Growth stage',
+                measuredMoisture: 'Available root-zone water remaining (%)',
+                targetMoisture: 'Crop-stage target available water (%)',
+                rootWaterCapacity: 'Plant-available root-zone capacity (mm)',
+                effectiveRain: 'Effective rainfall next 24h (mm)',
+                fieldArea: 'Field area (m²)',
+                deliveryEfficiency: 'Delivery efficiency (%)',
+                availableWater: 'Available irrigation water (L)',
+                calculatePlan: 'Calculate planning estimate',
+                planningNotCalculated: 'No estimate calculated.',
+                planningCalculating: 'Calculating a transparent planning estimate…',
+                planningError: 'The planning service is unavailable. No irrigation action was taken.',
+                statusNoIrrigation: 'No irrigation indicated by the entered values.',
+                statusInsufficientWater: 'Estimated requirement exceeds the entered available water. Do not automate irrigation.',
+                statusPlanningOnly: 'Planning estimate only. Confirm all inputs with a local agronomist before acting.',
+                estimatedWater: 'Estimated gross water',
+                netDepth: 'Estimated net depth',
+                planningFormulaLabel: 'Formula and safety assumptions are available in the API documentation.',
+                yieldScenario: 'Yield scenario calculator',
+                yieldScenarioHelp: 'Enter a documented yield range. This scales your inputs; it is not an independent crop forecast.',
+                season: 'Season',
+                yieldSource: 'Yield source / basis',
+                lowYield: 'Low yield (kg/ha)',
+                expectedYield: 'Expected yield (kg/ha)',
+                highYield: 'High yield (kg/ha)',
+                calculateScenario: 'Calculate range',
+                scenarioNotCalculated: 'No scenario calculated.',
+                scenarioCalculating: 'Calculating the supplied yield scenario…',
+                scenarioError: 'The scenario service is unavailable. No yield guarantee is produced.',
+                scenarioRange: 'Projected range',
+                scenarioExpected: 'Expected from supplied inputs',
+                scenarioDisclaimer: 'Scenario only — not a guaranteed or independently validated forecast.',
+                terrainTitle: 'Kavre / Kaski regional terrain',
+                terrainDescription: 'Elevation model sample only; not a surveyed farm boundary or plot-level elevation.',
+                terrainSite: 'Terrain site',
+                terrainLoading: 'Loading elevation model…',
+                terrainUnavailable: 'Terrain provider unavailable. No synthetic elevation data is substituted.',
+                terrainFallback: '2D shaded relief view.',
+                weatherLoading: 'Loading representative forecast…',
+                weatherUnavailable: 'Forecast unavailable; no current weather is inferred.',
+                weatherRetrieved: 'Open-Meteo forecast',
+                weatherSource: 'Source',
+                weatherRain: 'daily precipitation forecast',
+                marketLoading: 'Loading the official Kalimati market feed…',
+                marketUnavailable: 'The official Kalimati feed is unavailable or unsupported. No market prices are displayed.',
+                marketAverage: 'Average',
+                marketRange: 'Daily range',
+                marketDate: 'Market date',
+                marketRetrieved: 'Retrieved',
+                marketShowing: 'Showing',
+                marketOf: 'of',
+                marketRowsOmitted: 'source rows could not be parsed; verify the feed before relying on this partial list',
+                weatherClear: 'Clear',
+                weatherPartlyCloudy: 'Partly cloudy',
+                weatherFog: 'Fog',
+                weatherDrizzle: 'Drizzle',
+                weatherRainy: 'Rain',
+                weatherSnow: 'Snow',
+                weatherShowers: 'Showers',
+                weatherStorm: 'Thunderstorm',
+                weatherUnknown: 'Weather conditions',
+                zoneTerai: '🌾 Terai Plains (Chitwan / Jhapa)',
+                zoneMidHills: '⛰️ Mid-Hills (Kavre / Kaski)',
+                zoneHimalaya: '🏔️ High Himalaya (Mustang / Jumla)',
+                cropPotato: 'Potato',
+                cropMaize: 'Maize',
+                cropPaddy: 'Paddy',
+                cropCardamom: 'Cardamom',
+                cropOther: 'Other',
+                stageEstablishment: 'Establishment',
+                stageVegetative: 'Vegetative',
+                stageFlowering: 'Flowering',
+                stageFruiting: 'Fruiting / grain filling',
+                stageMaturity: 'Maturity',
+                weatherBharatpur: 'Bharatpur, Chitwan',
+                weatherDhulikhel: 'Dhulikhel, Kavre',
+                weatherPokhara: 'Pokhara, Kaski',
+                weatherJomsom: 'Jomsom, Mustang',
+                terrainKavre: 'Dhulikhel area, Kavre',
+                terrainKaski: 'Pokhara area, Kaski'
+            },
+            ne: {
+                subtitle: 'आधुनिक कृषि प्रणाली • नमूना',
+                accountTitle: 'किसान खाता',
+                accountLoading: 'खाता सत्र जाँच हुँदैछ…',
+                accountSignedOut: 'लगआउट भएको छ। लगइन गर्नुहोस् वा किसान खाता बनाउनुहोस्।',
+                accountSignout: 'लगआउट',
+                accountName: 'नाम',
+                accountEmail: 'इमेल',
+                accountPassword: 'पासवर्ड (कम्तीमा १२ अक्षर)',
+                accountLogin: 'लगइन',
+                accountRegister: 'खाता बनाउनुहोस्',
+                accountSwitchToRegister: 'किसान खाता बनाउनुहोस्',
+                accountSwitchToLogin: 'पहिले नै दर्ता गर्नुभएको छ? लगइन गर्नुहोस्',
+                accountRoleNote: 'नयाँ खातामा किसान भूमिका हुन्छ। इमेल प्रमाणीकरण र पासवर्ड पुनःप्राप्ति उपलब्ध छैन; कृषि विज्ञ वा प्रशासक भूमिका प्रशासकले दिन्छ।',
+                accountSessionUnavailable: 'खाता सेवा उपलब्ध छैन। लगइनअघि डाटाबेस कन्फिगर र माइग्रेट गर्नुहोस्।',
+                demoBannerTitle: 'नमूना मोड — सारांश मापनहरू प्रत्यक्ष होइनन्।',
+                demoBannerText: 'ड्यासबोर्डका सारांश मापनहरू उदाहरण हुन्। खेत छानेर लगइन गरेपछि मात्र चार्ट सुरक्षित सेन्सर इतिहासमा बदलिन्छ; अन्यथा उदाहरण देखिन्छ। बजार, मौसम र भूभागका लागि उपलब्ध बाह्य स्रोत प्रयोग हुन्छन्। यो ड्यासबोर्डले पम्प वा भल्भ चलाउँदैन।',
+                soilMoisture: 'माटोको चिस्यान',
+                soilHealth: 'माटोको pH र NPK',
+                microclimate: 'सूक्ष्म हावापानी',
+                forecastLocation: 'प्रतिनिधि मौसम पूर्वानुमान स्थान',
+                autoNode: 'उपकरणको अवस्था',
+                pulseIrrigate: 'सिँचाइको नमूना चलाउनुहोस्',
+                visionTitle: 'AI बाली फोटो समीक्षा',
+                visionDesc: 'AI ले देखिने लक्षण वर्णन गर्न सक्छ, तर फोटोबाट मात्र रोग पुष्टि गर्न सक्दैन',
+                uploadBtn: 'पातको फोटो अपलोड वा खिच्नुहोस्',
+                quickScan: 'बालीसम्बन्धी प्रश्न सोध्नुहोस् (नमूना निदान होइन):',
+                diagnoseBtn: 'AI लाई फोटोबारे सोध्नुहोस्',
+                advisorTitle: 'कृषि सहायक — AI कृषि सहायक',
+                advisorDesc: 'नेपाली वा अंग्रेजीमा सोध्नुहोस्। जोखिमपूर्ण निर्णयका लागि कृषि विज्ञसँग जाँच गर्नुहोस्।',
+                askBtn: 'सोध्नुहोस्',
+                marketTitle: 'बजार मूल्य',
+                telemetryTitle: 'उदाहरणीय माटोको चिस्यान',
+                telemetryDemoNote: 'उदाहरण चार्ट मात्र हो; यो सेन्सर मापन वा उत्पादन पूर्वानुमान होइन।',
+                telemetryFarmLabel: 'खेतको सेन्सर इतिहास',
+                telemetryChooseFarm: 'खेत छान्नुहोस्…',
+                telemetryRefresh: 'इतिहास ताजा गर्नुहोस्',
+                telemetrySignedOut: 'सेन्सरको सुरक्षित इतिहास हेर्न लगइन गरेर खेत छान्नुहोस्। उदाहरण चार्ट प्रत्यक्ष होइन।',
+                telemetryLoadingFarms: 'यस खाताले हेर्न मिल्ने खेतहरू लोड हुँदैछन्…',
+                telemetryFarmError: 'खेत सूची उपलब्ध छैन। उदाहरण चार्ट देखाइनेछ।',
+                telemetryNoFarms: 'यस खातासँग कुनै खेत जोडिएको छैन। उदाहरण चार्ट देखाइनेछ।',
+                telemetrySelectFarm: 'सुरक्षित माटो-चिस्यान मापन माग्न खेत छान्नुहोस्।',
+                telemetryLoadingHistory: 'सुरक्षित माटो-चिस्यान मापन लोड हुँदैछन्…',
+                telemetryHistoryError: 'सुरक्षित मापन उपलब्ध छैन। उदाहरण चार्ट देखाइनेछ।',
+                telemetryNoReadings: 'पछिल्ला सात दिनमा यो खेतका लागि माटोको चिस्यान मापन सुरक्षित गरिएको छैन। उदाहरण चार्ट देखाइनेछ।',
+                telemetryStoredTitle: 'सुरक्षित सेन्सर माटो-चिस्यान इतिहास',
+                telemetryStoredNote: 'सेन्सरले पठाएका मान; क्यालिब्रेसन आधार अज्ञात छ। यी प्रतिशतलाई सिँचाइ योजना बनाउन सीधै प्रयोग नगर्नुहोस्।',
+                telemetryStoredBadge: 'सुरक्षित तथ्याङ्क',
+                demoBadge: 'नमूना',
+                telemetryStoredDataset: 'सेन्सरले पठाएको माटोको चिस्यान (%)',
+                telemetryDemoDataset: 'उदाहरणीय माटोको चिस्यान (%)',
+                telemetryLoadedPrefix: 'सुरक्षित मापन',
+                telemetryLatestObserved: 'पछिल्लो अवलोकन',
+                telemetryListLabel: 'हालका सुरक्षित सेन्सर मापन',
+                telemetryChartUnavailable: 'चार्ट पुस्तकालय उपलब्ध छैन; हालका सुरक्षित मापन तल सूचीबद्ध छन्।',
+                telemetryDemoChartUnavailable: 'चार्ट पुस्तकालय उपलब्ध छैन; उदाहरण चार्ट देखाउन सकिँदैन।',
+                autoOpsTitle: 'खेत सञ्चालन',
+                irrigationPlanner: 'सिँचाइ योजना अनुमान',
+                irrigationPlannerHelp: 'मापन गरिएको माटो र पूर्वानुमानका तथ्याङ्क प्रयोग गर्नुहोस्। यो योजना मात्र हो, उपकरण चलाउँदैन।',
+                crop: 'बाली',
+                growthStage: 'बालीको वृद्धि अवस्था',
+                measuredMoisture: 'जराको क्षेत्रमा बाँकी उपलब्ध पानी (%)',
+                targetMoisture: 'बालीको अवस्थाअनुसार लक्ष्य उपलब्ध पानी (%)',
+                rootWaterCapacity: 'बोटले लिन सक्ने जराक्षेत्रको पानी क्षमता (मिमि)',
+                effectiveRain: 'आगामी २४ घण्टाको प्रभावकारी वर्षा (मिमि)',
+                fieldArea: 'खेतको क्षेत्रफल (वर्ग मिटर)',
+                deliveryEfficiency: 'पानी पुर्‍याउने दक्षता (%)',
+                availableWater: 'उपलब्ध सिँचाइ पानी (लिटर)',
+                calculatePlan: 'योजना अनुमान गणना गर्नुहोस्',
+                planningNotCalculated: 'अहिलेसम्म अनुमान गरिएको छैन।',
+                planningCalculating: 'पारदर्शी सिँचाइ अनुमान गणना हुँदैछ…',
+                planningError: 'योजना सेवा उपलब्ध छैन। सिँचाइको कुनै आदेश दिइएको छैन।',
+                statusNoIrrigation: 'दिइएका तथ्याङ्कअनुसार सिँचाइ आवश्यक देखिँदैन।',
+                statusInsufficientWater: 'अनुमानित आवश्यकता उपलब्ध पानीभन्दा बढी छ। स्वचालित सिँचाइ नगर्नुहोस्।',
+                statusPlanningOnly: 'योजना अनुमान मात्र हो। काम गर्नुअघि स्थानीय कृषि विज्ञसँग सबै तथ्य जाँच गर्नुहोस्।',
+                estimatedWater: 'अनुमानित जम्मा पानी',
+                netDepth: 'अनुमानित खुद पानीको तह',
+                planningFormulaLabel: 'सूत्र र सुरक्षा मान्यताहरू API कागजातमा छन्।',
+                yieldScenario: 'उत्पादन परिदृश्य गणक',
+                yieldScenarioHelp: 'प्रमाणित उत्पादन दायरा भर्नुहोस्। यसले तपाईंका तथ्याङ्क मात्र विस्तार गर्छ, छुट्टै पूर्वानुमान होइन।',
+                season: 'बाली मौसम',
+                yieldSource: 'उत्पादन तथ्याङ्कको स्रोत / आधार',
+                lowYield: 'कम उत्पादन (किलोग्राम/हेक्टर)',
+                expectedYield: 'अपेक्षित उत्पादन (किलोग्राम/हेक्टर)',
+                highYield: 'उच्च उत्पादन (किलोग्राम/हेक्टर)',
+                calculateScenario: 'दायरा गणना गर्नुहोस्',
+                scenarioNotCalculated: 'अहिलेसम्म परिदृश्य गणना गरिएको छैन।',
+                scenarioCalculating: 'दिइएको उत्पादन परिदृश्य गणना हुँदैछ…',
+                scenarioError: 'परिदृश्य सेवा उपलब्ध छैन। उत्पादनको ग्यारेन्टी दिइएको छैन।',
+                scenarioRange: 'अनुमानित दायरा',
+                scenarioExpected: 'दिइएका तथ्याङ्कअनुसार अपेक्षित',
+                scenarioDisclaimer: 'परिदृश्य मात्र — ग्यारेन्टी वा स्वतन्त्र रूपमा प्रमाणित पूर्वानुमान होइन।',
+                terrainTitle: 'काभ्रे / कास्कीको क्षेत्रीय भूभाग',
+                terrainDescription: 'उचाइ मोडेलको नमूना मात्र; खेतको नापिएको सीमा वा खेतस्तरको उचाइ होइन।',
+                terrainSite: 'भूभाग स्थान',
+                terrainLoading: 'उचाइ मोडेल लोड हुँदैछ…',
+                terrainUnavailable: 'भूभाग स्रोत उपलब्ध छैन। कृत्रिम उचाइ तथ्याङ्क देखाइएको छैन।',
+                terrainFallback: '२D छायाङ्कित भूभाग दृश्य।',
+                weatherLoading: 'प्रतिनिधि मौसम पूर्वानुमान लोड हुँदैछ…',
+                weatherUnavailable: 'पूर्वानुमान उपलब्ध छैन; हालको मौसम अनुमान गरिएको छैन।',
+                weatherRetrieved: 'Open-Meteo पूर्वानुमान',
+                weatherSource: 'स्रोत',
+                weatherRain: 'दैनिक वर्षा पूर्वानुमान',
+                marketLoading: 'आधिकारिक कालिमाटी बजार स्रोत लोड हुँदैछ…',
+                marketUnavailable: 'आधिकारिक कालिमाटी स्रोत उपलब्ध छैन वा बुझ्न सकिएन। बजार मूल्य देखाइएको छैन।',
+                marketAverage: 'औसत',
+                marketRange: 'दैनिक दायरा',
+                marketDate: 'बजार मिति',
+                marketRetrieved: 'प्राप्त समय',
+                marketShowing: 'देखाइएको',
+                marketOf: 'मध्ये',
+                marketRowsOmitted: 'स्रोतका केही पङ्क्ति पढ्न सकिएन; यो अपूर्ण सूचीमा भर पर्नुअघि स्रोत जाँच गर्नुहोस्',
+                weatherClear: 'खुला',
+                weatherPartlyCloudy: 'आंशिक बादल',
+                weatherFog: 'कुहिरो',
+                weatherDrizzle: 'सिमसिमे वर्षा',
+                weatherRainy: 'वर्षा',
+                weatherSnow: 'हिउँ',
+                weatherShowers: 'छिटफुट वर्षा',
+                weatherStorm: 'मेघगर्जन',
+                weatherUnknown: 'मौसमको अवस्था',
+                zoneTerai: '🌾 तराई मैदान (चितवन / झापा)',
+                zoneMidHills: '⛰️ मध्यपहाड (काभ्रे / कास्की)',
+                zoneHimalaya: '🏔️ उच्च हिमाल (मुस्ताङ / जुम्ला)',
+                cropPotato: 'आलु',
+                cropMaize: 'मकै',
+                cropPaddy: 'धान',
+                cropCardamom: 'अलैंची',
+                cropOther: 'अन्य',
+                stageEstablishment: 'स्थापना अवस्था',
+                stageVegetative: 'वृद्धि अवस्था',
+                stageFlowering: 'फूल फुल्ने अवस्था',
+                stageFruiting: 'फल / दाना भरिने अवस्था',
+                stageMaturity: 'परिपक्व अवस्था',
+                weatherBharatpur: 'भरतपुर, चितवन',
+                weatherDhulikhel: 'धुलिखेल, काभ्रे',
+                weatherPokhara: 'पोखरा, कास्की',
+                weatherJomsom: 'जोमसोम, मुस्ताङ',
+                terrainKavre: 'धुलिखेल क्षेत्र, काभ्रे',
+                terrainKaski: 'पोखरा क्षेत्र, कास्की'
+            }
+        };
+
+        // ==========================================
+        // 2. INITIALIZATION & UI RENDERING
+        // ==========================================
+        window.onload = function() {
+            if (window.lucide) lucide.createIcons();
+            loadAccountSession();
+            renderZoneData();
+            initTelemetryChart();
+            renderTelemetryView();
+            loadMarketPrices();
+            loadWeather();
+            loadTerrain();
+        };
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'en' ? 'ne' : 'en';
+            document.documentElement.lang = currentLang === 'ne' ? 'ne' : 'en';
+            document.getElementById('langLabel').textContent = currentLang === 'en' ? 'नेपाली' : 'English';
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18n[currentLang][key]) {
+                    el.textContent = i18n[currentLang][key];
+                }
+            });
+            renderMarket(latestMarket);
+            renderWeather(latestWeather);
+            renderTerrainStatus(latestTerrain);
+            renderIrrigationPlan(latestIrrigationPlan);
+            renderYieldScenario(latestYieldScenario);
+            renderAccountStatus();
+            renderTelemetryView();
+
+            showToast(
+                currentLang === 'ne' ? 'भाषा परिवर्तन भयो' : 'Language Switched',
+                currentLang === 'ne' ? 'अब नेपाली भाषामा कृषि जानकारी देखाइनेछ।' : 'Interface switched to English.'
+            );
+        }
+
+        function setAccountMode(mode) {
+            accountMode = mode === 'register' ? 'register' : 'login';
+            const registration = accountMode === 'register';
+            document.getElementById('accountNameWrap').classList.toggle('hidden', !registration);
+            document.getElementById('accountName').required = registration;
+            document.getElementById('accountPassword').autocomplete = registration ? 'new-password' : 'current-password';
+            document.querySelector('#accountSubmit span').textContent =
+                i18n[currentLang][registration ? 'accountRegister' : 'accountLogin'];
+            document.querySelector('#accountSwitch span').textContent =
+                i18n[currentLang][registration ? 'accountSwitchToLogin' : 'accountSwitchToRegister'];
+        }
+
+        function toggleAccountMode() {
+            setAccountMode(accountMode === 'login' ? 'register' : 'login');
+        }
+
+        function renderAccountStatus(message) {
+            const status = document.getElementById('accountStatus');
+            const form = document.getElementById('accountForm');
+            const logout = document.getElementById('accountLogout');
+            const roleLabels = {
+                farmer: currentLang === 'ne' ? 'किसान' : 'farmer',
+                agronomist: currentLang === 'ne' ? 'कृषि विज्ञ' : 'agronomist',
+                admin: currentLang === 'ne' ? 'प्रशासक' : 'administrator'
+            };
+            if (currentUser) {
+                status.textContent = message || `${currentUser.name} • ${currentUser.email} • ${roleLabels[currentUser.role] || currentUser.role}`;
+                form.classList.add('hidden');
+                logout.classList.remove('hidden');
+            } else {
+                status.textContent = message || i18n[currentLang].accountSignedOut;
+                form.classList.remove('hidden');
+                logout.classList.add('hidden');
+                setAccountMode(accountMode);
+            }
+        }
+
+        async function loadAccountSession() {
+            renderAccountStatus(i18n[currentLang].accountLoading);
+            try {
+                const response = await fetch('/api/auth/session', {
+                    headers: { Accept: 'application/json' },
+                    cache: 'no-store'
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.message || i18n[currentLang].accountSessionUnavailable);
+                currentUser = data.user || null;
+                renderAccountStatus();
+                if (currentUser) await loadTelemetryFarms();
+                else resetTelemetryFarms();
+            } catch {
+                currentUser = null;
+                renderAccountStatus(i18n[currentLang].accountSessionUnavailable);
+                resetTelemetryFarms();
+            }
+        }
+
+        async function submitAccount(event) {
+            event.preventDefault();
+            const submit = document.getElementById('accountSubmit');
+            const status = document.getElementById('accountStatus');
+            const payload = {
+                email: document.getElementById('accountEmail').value,
+                password: document.getElementById('accountPassword').value
+            };
+            if (accountMode === 'register') payload.name = document.getElementById('accountName').value;
+            submit.disabled = true;
+            status.textContent = currentLang === 'ne' ? 'खाता अनुरोध पठाउँदै…' : 'Submitting account request…';
+            try {
+                const response = await fetch(`/api/auth/${accountMode}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.message || i18n[currentLang].accountSessionUnavailable);
+                currentUser = data.user;
+                document.getElementById('accountPassword').value = '';
+                renderAccountStatus();
+                await loadTelemetryFarms();
+            } catch (error) {
+                status.textContent = typeof error.message === 'string'
+                    ? error.message
+                    : i18n[currentLang].accountSessionUnavailable;
+            } finally {
+                submit.disabled = false;
+            }
+        }
+
+        async function logoutAccount() {
+            const status = document.getElementById('accountStatus');
+            try {
+                const response = await fetch('/api/auth/logout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                    body: '{}'
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.message || i18n[currentLang].accountSessionUnavailable);
+                currentUser = null;
+                chatHistory.length = 0;
+                setAccountMode('login');
+                renderAccountStatus(i18n[currentLang].accountSignedOut);
+                resetTelemetryFarms();
+            } catch (error) {
+                status.textContent = typeof error.message === 'string'
+                    ? error.message
+                    : i18n[currentLang].accountSessionUnavailable;
+            }
+        }
+
+        function toggleTheme() {
+            const lightMode = document.body.classList.toggle('light-mode');
+            const label = lightMode ? 'Switch to dark mode' : 'Switch to light mode';
+            const button = document.getElementById('themeToggle');
+            button.setAttribute('aria-label', label);
+            button.title = label;
+            document.getElementById('themeLabel').textContent = lightMode ? 'Dark' : 'Light';
+        }
+
+        function switchZone(zoneKey) {
+            if (!Object.hasOwn(zoneProfiles, zoneKey)) return;
+            currentZone = zoneKey;
+            const forecastLocation = { terai: 'bharatpur', midhills: 'dhulikhel', himalaya: 'jomsom' }[zoneKey];
+            document.getElementById('weatherLocation').value = forecastLocation;
+            renderZoneData();
+            updateChartData();
+            loadWeather();
+            showToast(
+                currentLang === 'ne' ? 'नमूना प्रोफाइल चयन गरियो' : 'Demo profile selected',
+                `${currentLang === 'ne' ? 'उदाहरण प्रोफाइल' : 'Illustrative profile'}: ${zoneProfiles[zoneKey].soilNote}`
+            );
+        }
+
+        function renderZoneData() {
+            const z = zoneProfiles[currentZone];
+            document.getElementById('metricMoisture').textContent = `${z.moisture}%`;
+            document.getElementById('metricMoistureStatus').textContent = z.moistureStatus;
+            document.getElementById('barMoisture').style.width = `${z.moisture}%`;
+            document.getElementById('metricPh').textContent = z.ph;
+            document.getElementById('metricNpk').textContent = z.npk;
+            document.getElementById('metricSoilNote').textContent = z.soilNote;
+            document.getElementById('metricTemp').textContent = '—';
+            document.getElementById('metricAlt').textContent = 'Forecast area';
+            document.getElementById('metricWeatherNote').textContent = i18n[currentLang].weatherLoading;
+        }
+
+        function triggerIrrigationCycle() {
+            const z = zoneProfiles[currentZone];
+            z.moisture = Math.min(92, z.moisture + 6);
+            document.getElementById('metricMoisture').textContent = `${z.moisture}%`;
+            document.getElementById('barMoisture').style.width = `${z.moisture}%`;
+            document.getElementById('metricMoistureStatus').textContent = 'Demo simulation only';
+            showToast('Simulation only', 'Displayed sample moisture changed locally. No pump or valve command was sent.');
+        }
+
+        async function loadMarketPrices() {
+            const table = document.getElementById('marketTable');
+            table.textContent = i18n[currentLang].marketLoading;
+            try {
+                const response = await fetch('/api/market', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.message || i18n[currentLang].marketUnavailable);
+                latestMarket = data;
+            } catch {
+                latestMarket = { error: true };
+            }
+            renderMarket(latestMarket);
+        }
+
+        function renderMarket(data) {
+            const table = document.getElementById('marketTable');
+            if (!table) return;
+            table.replaceChildren();
+            if (!data) {
+                const status = document.createElement('p');
+                status.className = 'rounded-2xl border border-gray-800 bg-gray-950/75 p-4 text-sm text-gray-300';
+                status.setAttribute('role', 'status');
+                status.textContent = i18n[currentLang].marketLoading;
+                table.appendChild(status);
+                return;
+            }
+            if (data.error) {
+                const status = document.createElement('p');
+                status.className = 'rounded-2xl border border-amber-700/50 bg-gray-950/75 p-4 text-sm text-gray-300';
+                status.setAttribute('role', 'status');
+                status.textContent = i18n[currentLang].marketUnavailable;
+                table.appendChild(status);
+                return;
+            }
+
+            const metadata = document.createElement('p');
+            metadata.className = 'mb-3 text-xs text-gray-400';
+            metadata.textContent = `${data.market} • ${i18n[currentLang].marketDate}: ${data.marketDate} • ${i18n[currentLang].marketRetrieved}: ${formatDateTime(data.retrievedAt)} • ${i18n[currentLang].marketShowing} ${Math.min(6, data.prices.length)} ${i18n[currentLang].marketOf} ${data.prices.length}`;
+            table.appendChild(metadata);
+            if (data.omittedRowCount > 0) {
+                const warning = document.createElement('p');
+                warning.className = 'mb-3 rounded-xl border border-amber-700/50 bg-amber-950/30 p-3 text-xs text-amber-200';
+                warning.textContent = `${data.omittedRowCount} ${i18n[currentLang].marketRowsOmitted}`;
+                table.appendChild(warning);
+            }
+
+            for (const price of data.prices.slice(0, 6)) {
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between gap-3 rounded-xl border border-gray-800 bg-gray-950/75 p-3';
+                const commodity = document.createElement('span');
+                commodity.className = 'min-w-0 text-sm font-medium text-gray-100';
+                commodity.textContent = price.commodity;
+                const values = document.createElement('span');
+                values.className = 'shrink-0 text-right text-xs text-emerald-300';
+                values.textContent = `${i18n[currentLang].marketAverage}: NPR ${price.averageNpr.toFixed(2)} / ${price.unit}`;
+                const range = document.createElement('span');
+                range.className = 'block text-[10px] text-gray-400';
+                range.textContent = `${i18n[currentLang].marketRange}: ${price.minimumNpr.toFixed(2)}–${price.maximumNpr.toFixed(2)}`;
+                values.appendChild(range);
+                item.append(commodity, values);
+                table.appendChild(item);
+            }
+
+            const source = document.createElement('a');
+            source.href = 'https://kalimatimarket.gov.np/api/daily-prices/en';
+            source.target = '_blank';
+            source.rel = 'noopener noreferrer';
+            source.className = 'inline-block pt-1 text-xs text-sky-300 underline';
+            source.textContent = 'Kalimati official source';
+            table.appendChild(source);
+        }
+
+        async function loadWeather() {
+            const location = document.getElementById('weatherLocation').value;
+            const requestId = ++weatherRequestId;
+            document.getElementById('metricWeatherNote').textContent = i18n[currentLang].weatherLoading;
+            try {
+                const response = await fetch(`/api/weather?location=${encodeURIComponent(location)}`, {
+                    headers: { Accept: 'application/json' },
+                    cache: 'no-store'
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.message || 'Weather provider unavailable.');
+                if (requestId !== weatherRequestId) return;
+                latestWeather = data;
+            } catch {
+                if (requestId !== weatherRequestId) return;
+                latestWeather = { error: true };
+            }
+            renderWeather(latestWeather);
+        }
+
+        function weatherDescription(code) {
+            if (code === 0) return i18n[currentLang].weatherClear;
+            if (code >= 1 && code <= 3) return i18n[currentLang].weatherPartlyCloudy;
+            if (code === 45 || code === 48) return i18n[currentLang].weatherFog;
+            if (code >= 51 && code <= 57) return i18n[currentLang].weatherDrizzle;
+            if (code >= 80 && code <= 82) return i18n[currentLang].weatherShowers;
+            if (code >= 61 && code <= 67) return i18n[currentLang].weatherRainy;
+            if (code >= 71 && code <= 77) return i18n[currentLang].weatherSnow;
+            if (code >= 95) return i18n[currentLang].weatherStorm;
+            return i18n[currentLang].weatherUnknown;
+        }
+
+        function renderWeather(data) {
+            const temperature = document.getElementById('metricTemp');
+            const elevation = document.getElementById('metricAlt');
+            const note = document.getElementById('metricWeatherNote');
+            if (!data) {
+                temperature.textContent = '—';
+                elevation.textContent = 'Forecast area';
+                note.textContent = i18n[currentLang].weatherLoading;
+                return;
+            }
+            if (data.error) {
+                temperature.textContent = '—';
+                elevation.textContent = 'Forecast area';
+                note.textContent = i18n[currentLang].weatherUnavailable;
+                return;
+            }
+            temperature.textContent = `${data.current.temperatureC.toFixed(1)}°C`;
+            elevation.textContent = Number.isFinite(data.modelElevationMeters)
+                ? `~${Math.round(data.modelElevationMeters)} m model`
+                : 'Area forecast';
+            const nextDay = data.daily[0];
+            note.replaceChildren(document.createTextNode(
+                `${data.location} • ${weatherDescription(data.current.weatherCode)} • ${i18n[currentLang].weatherRain}: ${nextDay.precipitationSumMm.toFixed(1)} mm • ${i18n[currentLang].weatherRetrieved}: ${formatDateTime(data.retrievedAt)} • `
+            ));
+            const source = document.createElement('a');
+            source.href = data.source;
+            source.target = '_blank';
+            source.rel = 'noopener noreferrer';
+            source.className = 'underline';
+            source.textContent = i18n[currentLang].weatherSource;
+            note.appendChild(source);
+        }
+
+        async function loadTerrain() {
+            const site = document.getElementById('terrainSite').value;
+            const requestId = ++terrainRequestId;
+            document.getElementById('terrainStatus').textContent = i18n[currentLang].terrainLoading;
+            document.getElementById('terrainMetadata').textContent = '';
+            try {
+                const response = await fetch(`/api/elevation?site=${encodeURIComponent(site)}`, {
+                    headers: { Accept: 'application/json' },
+                    cache: 'no-store'
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.message || 'Elevation provider unavailable.');
+                if (requestId !== terrainRequestId) return;
+                latestTerrain = data;
+                drawTerrainFallback(data);
+                const host = document.getElementById('terrain3DHost');
+                const rendered3D = window.AgriMindTerrain?.render(host, data) === true;
+                document.getElementById('terrainFallbackCanvas').classList.toggle('hidden', rendered3D);
+                host.classList.toggle('hidden', !rendered3D);
+            } catch {
+                if (requestId !== terrainRequestId) return;
+                latestTerrain = { error: true };
+                window.AgriMindTerrain?.dispose();
+                document.getElementById('terrainFallbackCanvas').classList.add('hidden');
+                document.getElementById('terrain3DHost').classList.add('hidden');
+            }
+            renderTerrainStatus(latestTerrain);
+        }
+
+        function drawTerrainFallback(data) {
+            const canvas = document.getElementById('terrainFallbackCanvas');
+            const bounds = canvas.getBoundingClientRect();
+            if (!bounds.width || !bounds.height) return;
+            const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+            canvas.width = Math.round(bounds.width * pixelRatio);
+            canvas.height = Math.round(bounds.height * pixelRatio);
+            const context = canvas.getContext('2d');
+            if (!context) return;
+            context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+            context.clearRect(0, 0, bounds.width, bounds.height);
+            context.fillStyle = '#06100c';
+            context.fillRect(0, 0, bounds.width, bounds.height);
+
+            const size = data.size;
+            const elevations = data.elevationsMeters;
+            const minimum = data.minimumMeters;
+            const range = Math.max(1, data.maximumMeters - minimum);
+            const point = (row, column) => {
+                const normalized = (elevations[row * size + column] - minimum) / range;
+                const x = bounds.width / 2 + (column - row) * bounds.width * 0.055;
+                const y = bounds.height * 0.52 + (column + row - (size - 1)) * bounds.height * 0.032 - normalized * bounds.height * 0.3;
+                return { x, y, normalized };
+            };
+            const triangles = [];
+            for (let row = 0; row < size - 1; row += 1) {
+                for (let column = 0; column < size - 1; column += 1) {
+                    const a = point(row, column);
+                    const b = point(row + 1, column);
+                    const c = point(row, column + 1);
+                    const d = point(row + 1, column + 1);
+                    triangles.push({ points: [a, b, c], depth: row + column, height: (a.normalized + b.normalized + c.normalized) / 3 });
+                    triangles.push({ points: [b, d, c], depth: row + column + 1, height: (b.normalized + d.normalized + c.normalized) / 3 });
+                }
+            }
+            triangles.sort((left, right) => left.depth - right.depth);
+            for (const triangle of triangles) {
+                context.beginPath();
+                triangle.points.forEach((vertex, index) => {
+                    if (index === 0) context.moveTo(vertex.x, vertex.y);
+                    else context.lineTo(vertex.x, vertex.y);
+                });
+                context.closePath();
+                context.fillStyle = `hsl(${112 + triangle.height * 38} 42% ${20 + triangle.height * 24}%)`;
+                context.fill();
+                context.strokeStyle = 'rgba(190, 235, 200, 0.22)';
+                context.lineWidth = 0.65;
+                context.stroke();
+            }
+        }
+
+        function renderTerrainStatus(data) {
+            const status = document.getElementById('terrainStatus');
+            const metadata = document.getElementById('terrainMetadata');
+            if (!status || !metadata) return;
+            if (!data) {
+                status.textContent = i18n[currentLang].terrainLoading;
+                metadata.textContent = '';
+                return;
+            }
+            if (data.error) {
+                status.textContent = i18n[currentLang].terrainUnavailable;
+                metadata.textContent = '';
+                return;
+            }
+            status.textContent = i18n[currentLang].terrainFallback;
+            metadata.replaceChildren(document.createTextNode(
+                `${data.site} • ${data.sourceDescription} • ${data.minimumMeters}–${data.maximumMeters} m • ${i18n[currentLang].marketRetrieved}: ${formatDateTime(data.retrievedAt)} • `
+            ));
+            const source = document.createElement('a');
+            source.href = 'https://open-meteo.com/en/docs/elevation-api';
+            source.target = '_blank';
+            source.rel = 'noopener noreferrer';
+            source.className = 'underline';
+            source.textContent = i18n[currentLang].weatherSource;
+            metadata.appendChild(source);
+        }
+
+        function formatDateTime(value) {
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return String(value || '—');
+            return new Intl.DateTimeFormat(currentLang === 'ne' ? 'ne-NP' : 'en-NP', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: 'Asia/Kathmandu'
+            }).format(date);
+        }
+
+        async function postJsonApi(path, payload) {
+            const response = await fetch(path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.message || 'The planning service is unavailable.');
+            return data;
+        }
+
+        async function submitIrrigationPlan(event) {
+            event.preventDefault();
+            const result = document.getElementById('irrigationPlanResult');
+            result.textContent = i18n[currentLang].planningCalculating;
+            const number = id => Number(document.getElementById(id).value);
+            try {
+                latestIrrigationPlan = await postJsonApi('/api/irrigation-plan', {
+                    crop: document.getElementById('planCrop').value,
+                    growthStage: document.getElementById('planStage').value,
+                    soilMoisturePct: number('planMoisture'),
+                    targetMoisturePct: number('planTarget'),
+                    rootZoneAvailableWaterMm: number('planCapacity'),
+                    effectiveRainNext24hMm: number('planRain'),
+                    fieldAreaM2: number('planArea'),
+                    deliveryEfficiencyPct: number('planEfficiency'),
+                    availableWaterLiters: number('planWater')
+                });
+            } catch {
+                latestIrrigationPlan = { error: true };
+            }
+            renderIrrigationPlan(latestIrrigationPlan);
+        }
+
+        function renderIrrigationPlan(plan) {
+            const result = document.getElementById('irrigationPlanResult');
+            if (!result) return;
+            if (!plan) {
+                result.textContent = i18n[currentLang].planningNotCalculated;
+                return;
+            }
+            if (plan.error) {
+                result.textContent = i18n[currentLang].planningError;
+                return;
+            }
+            const statusText = plan.status === 'no_irrigation_indicated'
+                ? i18n[currentLang].statusNoIrrigation
+                : plan.status === 'insufficient_water'
+                    ? i18n[currentLang].statusInsufficientWater
+                    : i18n[currentLang].statusPlanningOnly;
+            result.textContent = `${statusText}\n${i18n[currentLang].estimatedWater}: ${plan.estimates.estimatedGrossWaterLiters.toLocaleString(currentLang === 'ne' ? 'ne-NP' : 'en-NP')} L\n${i18n[currentLang].netDepth}: ${plan.estimates.netIrrigationMm} mm\n${i18n[currentLang].planningFormulaLabel}`;
+        }
+
+        async function submitYieldScenario(event) {
+            event.preventDefault();
+            const result = document.getElementById('yieldScenarioResult');
+            result.textContent = i18n[currentLang].scenarioCalculating;
+            const number = id => Number(document.getElementById(id).value);
+            try {
+                latestYieldScenario = await postJsonApi('/api/yield-scenario', {
+                    crop: document.getElementById('yieldCrop').value,
+                    season: document.getElementById('yieldSeason').value,
+                    source: document.getElementById('yieldSource').value,
+                    fieldAreaM2: number('yieldArea'),
+                    lowYieldKgPerHa: number('yieldLow'),
+                    expectedYieldKgPerHa: number('yieldExpected'),
+                    highYieldKgPerHa: number('yieldHigh')
+                });
+            } catch {
+                latestYieldScenario = { error: true };
+            }
+            renderYieldScenario(latestYieldScenario);
+        }
+
+        function renderYieldScenario(scenario) {
+            const result = document.getElementById('yieldScenarioResult');
+            if (!result) return;
+            if (!scenario) {
+                result.textContent = i18n[currentLang].scenarioNotCalculated;
+                return;
+            }
+            if (scenario.error) {
+                result.textContent = i18n[currentLang].scenarioError;
+                return;
+            }
+            const number = value => value.toLocaleString(currentLang === 'ne' ? 'ne-NP' : 'en-NP');
+            result.textContent = `${i18n[currentLang].scenarioRange}: ${number(scenario.estimatesKg.low)}–${number(scenario.estimatesKg.high)} kg\n${i18n[currentLang].scenarioExpected}: ${number(scenario.estimatesKg.expected)} kg\n${i18n[currentLang].scenarioDisclaimer}`;
+        }
+
+        // ==========================================
+        // 3. FARM-SCOPED STORED TELEMETRY
+        // ==========================================
+        const FARM_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+        function initTelemetryChart() {
+            if (!window.Chart) return;
+            const ctx = document.getElementById('telemetryChart').getContext('2d');
+            telemetryChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: i18n[currentLang].telemetryDemoDataset,
+                        data: [],
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                        borderWidth: 2.5,
+                        tension: 0.25,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#9ca3af', font: { size: 11 } }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#6b7280', font: { size: 10 } },
+                            grid: { color: 'rgba(255,255,255,0.04)' }
+                        },
+                        y: {
+                            min: 0,
+                            max: 100,
+                            ticks: { color: '#6b7280', font: { size: 10 } },
+                            grid: { color: 'rgba(255,255,255,0.04)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function formatTelemetryTimestamp(value) {
+            return new Intl.DateTimeFormat(currentLang === 'ne' ? 'ne-NP' : 'en-NP', {
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                timeZone: 'Asia/Kathmandu'
+            }).format(new Date(value));
+        }
+
+        function renderTelemetryView() {
+            const hasStoredReadings = storedTelemetryReadings.length > 0;
+            const title = document.getElementById('telemetryTitle');
+            const description = document.getElementById('telemetryDescription');
+            const badge = document.getElementById('telemetryBadge');
+            const canvas = document.getElementById('telemetryChart');
+            const status = document.getElementById('telemetryStatus');
+            const refresh = document.getElementById('telemetryRefresh');
+            const selector = document.getElementById('telemetryFarmSelector');
+            const list = document.getElementById('telemetryHistoryList');
+
+            title.textContent = i18n[currentLang][hasStoredReadings ? 'telemetryStoredTitle' : 'telemetryTitle'];
+            description.textContent = i18n[currentLang][hasStoredReadings ? 'telemetryStoredNote' : 'telemetryDemoNote'];
+            badge.textContent = i18n[currentLang][hasStoredReadings ? 'telemetryStoredBadge' : 'demoBadge'];
+            badge.className = hasStoredReadings
+                ? 'text-xs font-bold text-emerald-300'
+                : 'text-xs font-bold text-amber-300';
+            canvas.setAttribute(
+                'aria-label',
+                hasStoredReadings
+                    ? `${i18n[currentLang].telemetryStoredTitle}. ${i18n[currentLang].telemetryStoredNote}`
+                    : i18n[currentLang].telemetryDemoNote
+            );
+            list.setAttribute('aria-label', i18n[currentLang].telemetryListLabel);
+            list.replaceChildren();
+
+            if (hasStoredReadings) {
+                storedTelemetryReadings.slice(-10).reverse().forEach(reading => {
+                    const item = document.createElement('li');
+                    item.className = 'rounded-xl border border-gray-800 bg-gray-950/60 p-2';
+                    item.textContent = `${formatTelemetryTimestamp(reading.observedAt)} · ${reading.value.toLocaleString(currentLang === 'ne' ? 'ne-NP' : 'en-NP', { maximumFractionDigits: 1 })}% · ${reading.deviceName}`;
+                    list.appendChild(item);
+                });
+            }
+            list.classList.toggle('hidden', !hasStoredReadings);
+
+            const statusKeys = {
+                signed_out: 'telemetrySignedOut',
+                loading_farms: 'telemetryLoadingFarms',
+                farm_error: 'telemetryFarmError',
+                no_farms: 'telemetryNoFarms',
+                select_farm: 'telemetrySelectFarm',
+                loading_history: 'telemetryLoadingHistory',
+                history_error: 'telemetryHistoryError',
+                no_readings: 'telemetryNoReadings'
+            };
+            if (telemetryState === 'history_loaded' && hasStoredReadings) {
+                const latest = storedTelemetryReadings[storedTelemetryReadings.length - 1];
+                status.textContent = `${i18n[currentLang].telemetryLoadedPrefix} ${telemetryFarmName} · ${i18n[currentLang].telemetryLatestObserved} ${formatTelemetryTimestamp(latest.observedAt)}. ${i18n[currentLang].telemetryStoredNote}`;
+            } else {
+                status.textContent = i18n[currentLang][statusKeys[telemetryState] || 'telemetrySignedOut'];
+            }
+            if (!telemetryChartInstance) {
+                const chartNote = hasStoredReadings
+                    ? i18n[currentLang].telemetryChartUnavailable
+                    : i18n[currentLang].telemetryDemoChartUnavailable;
+                status.textContent = `${status.textContent} ${chartNote}`;
+            }
+            refresh.disabled = !selector.value ||
+                telemetryState === 'loading_farms' ||
+                telemetryState === 'loading_history';
+
+            if (!telemetryChartInstance) return;
+            const dataset = telemetryChartInstance.data.datasets[0];
+            if (hasStoredReadings) {
+                telemetryChartInstance.data.labels = storedTelemetryReadings.map(
+                    reading => formatTelemetryTimestamp(reading.observedAt)
+                );
+                dataset.label = i18n[currentLang].telemetryStoredDataset;
+                dataset.data = storedTelemetryReadings.map(reading => reading.value);
+            } else {
+                const base = zoneProfiles[currentZone].moisture;
+                telemetryChartInstance.data.labels = ['Sample 1', 'Sample 2', 'Sample 3', 'Sample 4', 'Sample 5', 'Sample 6', 'Sample 7'];
+                dataset.label = i18n[currentLang].telemetryDemoDataset;
+                dataset.data = [base - 2, base + 1, base, base + 3, base + 2, base + 4, base + 1];
+            }
+            telemetryChartInstance.update();
+        }
+
+        function resetTelemetryFarmOptions() {
+            const selector = document.getElementById('telemetryFarmSelector');
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.dataset.i18n = 'telemetryChooseFarm';
+            placeholder.textContent = i18n[currentLang].telemetryChooseFarm;
+            selector.replaceChildren(placeholder);
+        }
+
+        function resetTelemetryFarms() {
+            telemetryRequestSequence += 1;
+            storedTelemetryReadings = [];
+            telemetryFarms = [];
+            telemetryFarmName = '';
+            telemetryState = 'signed_out';
+            const selector = document.getElementById('telemetryFarmSelector');
+            selector.disabled = true;
+            resetTelemetryFarmOptions();
+            document.getElementById('telemetryFarmWrap').classList.add('hidden');
+            renderTelemetryView();
+        }
+
+        async function loadTelemetryFarms() {
+            if (!currentUser) {
+                resetTelemetryFarms();
+                return;
+            }
+
+            const requestId = ++telemetryRequestSequence;
+            const selector = document.getElementById('telemetryFarmSelector');
+            telemetryState = 'loading_farms';
+            storedTelemetryReadings = [];
+            telemetryFarms = [];
+            telemetryFarmName = '';
+            selector.disabled = true;
+            resetTelemetryFarmOptions();
+            document.getElementById('telemetryFarmWrap').classList.remove('hidden');
+            renderTelemetryView();
+
+            try {
+                const response = await fetch('/api/farms', {
+                    headers: { Accept: 'application/json' },
+                    cache: 'no-store'
+                });
+                const data = await response.json().catch(() => null);
+                if (!response.ok || !Array.isArray(data?.farms) || data.farms.length > 200 ||
+                    data.farms.some(farm =>
+                        !farm || typeof farm.id !== 'string' || !FARM_UUID_PATTERN.test(farm.id) ||
+                        typeof farm.name !== 'string' || !farm.name.trim() || farm.name.length > 100
+                    )) {
+                    throw new Error('Farm list unavailable or invalid.');
+                }
+                if (requestId !== telemetryRequestSequence) return;
+
+                if (data.farms.length === 0) {
+                    telemetryFarms = [];
+                    telemetryState = 'no_farms';
+                    selector.disabled = true;
+                    document.getElementById('telemetryFarmWrap').classList.add('hidden');
+                    renderTelemetryView();
+                    return;
+                }
+
+                telemetryFarms = data.farms;
+                const optionElements = [selector.querySelector('option[data-i18n="telemetryChooseFarm"]')];
+                for (const farm of data.farms) {
+                    const option = document.createElement('option');
+                    option.value = farm.id;
+                    option.textContent = farm.name;
+                    optionElements.push(option);
+                }
+                selector.replaceChildren(...optionElements);
+                selector.disabled = false;
+                telemetryState = 'select_farm';
+                renderTelemetryView();
+            } catch {
+                if (requestId !== telemetryRequestSequence) return;
+                telemetryFarms = [];
+                telemetryState = 'farm_error';
+                selector.disabled = true;
+                document.getElementById('telemetryFarmWrap').classList.add('hidden');
+                renderTelemetryView();
+            }
+        }
+
+        async function loadTelemetryHistory() {
+            const selector = document.getElementById('telemetryFarmSelector');
+            const farm = telemetryFarms.find(item => item.id === selector.value);
+            if (!currentUser || !farm) {
+                telemetryState = currentUser ? 'select_farm' : 'signed_out';
+                storedTelemetryReadings = [];
+                telemetryFarmName = '';
+                renderTelemetryView();
+                return;
+            }
+
+            const requestId = ++telemetryRequestSequence;
+            telemetryState = 'loading_history';
+            storedTelemetryReadings = [];
+            telemetryFarmName = farm.name;
+            renderTelemetryView();
+            try {
+                const query = new URLSearchParams({
+                    farmId: farm.id,
+                    metric: 'soil_moisture_pct',
+                    limit: '200'
+                });
+                const response = await fetch(`/api/telemetry?${query}`, {
+                    headers: { Accept: 'application/json' },
+                    cache: 'no-store'
+                });
+                const data = await response.json().catch(() => null);
+                if (!response.ok || !Array.isArray(data?.readings)) {
+                    throw new Error('Telemetry history unavailable or invalid.');
+                }
+                const readings = AgriMindTelemetry.mapSoilMoistureReadings(data.readings);
+                if (requestId !== telemetryRequestSequence || selector.value !== farm.id) return;
+                storedTelemetryReadings = readings;
+                telemetryState = readings.length ? 'history_loaded' : 'no_readings';
+                renderTelemetryView();
+            } catch {
+                if (requestId !== telemetryRequestSequence || selector.value !== farm.id) return;
+                storedTelemetryReadings = [];
+                telemetryState = 'history_error';
+                renderTelemetryView();
+            }
+        }
+
+        function updateChartData() {
+            if (storedTelemetryReadings.length) return;
+            renderTelemetryView();
+        }
+
+        // ==========================================
+        // 4. SERVER-SIDE AI REQUESTS
+        // ==========================================
+        async function postApi(path, payload) {
+            const response = await fetch(path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                const error = new Error(data.message || 'The service is unavailable. Please try again later.');
+                error.apiResponse = true;
+                throw error;
+            }
+            if (typeof data.answer !== 'string' || !data.answer.trim()) {
+                throw new Error('The service returned no answer. No diagnosis was produced.');
+            }
+            const disclaimer = typeof data.disclaimer === 'string' ? data.disclaimer.trim() : '';
+            return disclaimer ? `${data.answer}\n\n${disclaimer}` : data.answer;
+        }
+
+        function aiUnavailableMessage(error) {
+            if (error?.apiResponse && typeof error.message === 'string') return error.message;
+            return 'AI service unavailable. No diagnosis or treatment recommendation was produced. Check the connection and configuration, and contact a local agriculture expert for urgent issues.';
+        }
+
+        // Image Upload Handling
+        function handleCropImageUpload(event) {
+            const file = event.target.files?.[0];
+            const button = document.getElementById('analyzeImageBtn');
+            const preview = document.getElementById('cropPreviewImg');
+            uploadedImageBase64 = null;
+            button.disabled = true;
+            if (!file) return;
+            const supportedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+            const maxBytes = 3 * 1024 * 1024;
+            if (!supportedTypes.includes(file.type) || file.size === 0 || file.size > maxBytes) {
+                event.target.value = '';
+                preview.removeAttribute('src');
+                preview.classList.add('hidden');
+                document.getElementById('uploadPlaceholder').classList.remove('hidden');
+                showToast('Image not accepted', 'Choose a JPEG, PNG, or WebP image up to 3 MB.');
+                return;
+            }
+            uploadedImageMime = file.type;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const dataUrl = e.target.result;
+                if (typeof dataUrl !== 'string' || !dataUrl.startsWith(`data:${uploadedImageMime};base64,`)) {
+                    showToast('Image could not be read', 'Choose another image and try again.');
+                    return;
+                }
+                uploadedImageBase64 = dataUrl.split(',')[1];
+                preview.src = dataUrl;
+                preview.classList.remove('hidden');
+                document.getElementById('uploadPlaceholder').classList.add('hidden');
+                button.disabled = false;
+            };
+            reader.onerror = function() {
+                showToast('Image could not be read', 'Choose another image and try again.');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Analyze Uploaded Crop Photo through a server endpoint
+        async function analyzeUploadedCrop() {
+            if (!uploadedImageBase64) return;
+            const btn = document.getElementById('analyzeImageBtn');
+            const resultBox = document.getElementById('diagnosisResultBox');
+            const contentDiv = document.getElementById('diagnosisContent');
+
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Reviewing image...`;
+            if (window.lucide) lucide.createIcons();
+
+            resultBox.classList.remove('hidden');
+            contentDiv.textContent = 'Sending image for cautious AI review. This is not a confirmed diagnosis.';
+
+            try {
+                const reply = await postApi('/api/diagnose', {
+                    imageBase64: uploadedImageBase64,
+                    mimeType: uploadedImageMime,
+                    region: currentZone,
+                    language: currentLang
+                });
+                contentDiv.textContent = reply;
+            } catch (error) {
+                contentDiv.textContent = aiUnavailableMessage(error);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i> <span>${i18n[currentLang].diagnoseBtn}</span>`;
+                if (window.lucide) lucide.createIcons();
+            }
+        }
+
+        // Quick prompts ask about a concern; they do not represent a scan or diagnosis.
+        async function askCropQuestion(scenario) {
+            const resultBox = document.getElementById('diagnosisResultBox');
+            const contentDiv = document.getElementById('diagnosisContent');
+            resultBox.classList.remove('hidden');
+            contentDiv.textContent = 'Asking the AI about a possible concern. No sample image or confirmed diagnosis is available.';
+
+            try {
+                const reply = await postApi('/api/assistant', {
+                    message: `A farmer is concerned about possible ${scenario}. It is not confirmed. Explain what observations could help distinguish causes, safe next checks, and when to contact a local agriculture expert. Do not prescribe chemical dosages or claim a diagnosis.`,
+                    language: currentLang,
+                    region: currentZone,
+                    history: []
+                });
+                contentDiv.textContent = reply;
+            } catch (error) {
+                contentDiv.textContent = aiUnavailableMessage(error);
+            }
+        }
+
+        // Krishi Sahayak Chat Handler
+        function askQuickPrompt(text) {
+            document.getElementById('chatInput').value = text;
+            handleChatSubmit(new Event('submit'));
+        }
+
+        async function handleChatSubmit(event) {
+            event.preventDefault();
+            const input = document.getElementById('chatInput');
+            const query = input.value.trim();
+            if (!query) return;
+            const sendButton = document.getElementById('chatSendBtn');
+            if (sendButton.disabled) return;
+            if (query.length > 2000) {
+                showToast('Question is too long', 'Please keep the question under 2,000 characters.');
+                return;
+            }
+
+            appendChatMessage('user', query);
+            input.value = '';
+
+            sendButton.disabled = true;
+            const loadingId = appendChatMessage('ai', currentLang === 'ne' ? 'कृषि सहायकसँग जडान हुँदैछ…' : 'Connecting to the agriculture assistant…');
+
+            try {
+                const history = chatHistory.slice(-8);
+                const reply = await postApi('/api/assistant', {
+                    message: query,
+                    language: currentLang,
+                    region: currentZone,
+                    history
+                });
+                updateChatMessage(loadingId, reply);
+                chatHistory.push({ role: 'user', text: query }, { role: 'model', text: reply });
+                if (chatHistory.length > 12) chatHistory.splice(0, chatHistory.length - 12);
+            } catch (error) {
+                updateChatMessage(loadingId, aiUnavailableMessage(error));
+            } finally {
+                sendButton.disabled = false;
+            }
+        }
+
+        function appendChatMessage(sender, text) {
+            const feed = document.getElementById('chatFeed');
+            const id = 'msg-' + Date.now() + Math.random().toString(36).slice(2, 6);
+            const wrapper = document.createElement('div');
+
+            if (sender === 'user') {
+                wrapper.className = 'flex justify-end';
+                wrapper.innerHTML = `
+                    <div class="max-w-[85%] bg-emerald-600/30 border border-emerald-500/40 text-emerald-50 rounded-2xl rounded-tr-none px-3.5 py-2.5 text-xs sm:text-sm">
+                        ${escapeHtml(text)}
+                    </div>
+                `;
+            } else {
+                wrapper.className = 'flex items-start gap-2.5';
+                wrapper.innerHTML = `
+                    <div class="w-7 h-7 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                        <i data-lucide="sprout" class="w-4 h-4"></i>
+                    </div>
+                    <div id="${id}" class="max-w-[88%] bg-gray-900 rounded-2xl rounded-tl-none p-3 text-xs sm:text-sm text-gray-200 border border-gray-800 whitespace-pre-line leading-relaxed">
+                        ${escapeHtml(text)}
+                    </div>
+                `;
+            }
+
+            feed.appendChild(wrapper);
+            feed.scrollTop = feed.scrollHeight;
+            if (window.lucide) lucide.createIcons();
+            return id;
+        }
+
+        function updateChatMessage(id, newText) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.textContent = newText;
+                const feed = document.getElementById('chatFeed');
+                feed.scrollTop = feed.scrollHeight;
+            }
+        }
+
+        // ==========================================
+        // 5. UTILITY HELPERS
+        // ==========================================
+        async function copyDiagnosis() {
+            const text = document.getElementById('diagnosisContent').textContent;
+            if (!text.trim()) return;
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    const textarea = document.createElement('textarea');
+                    textarea.value = text;
+                    textarea.setAttribute('readonly', '');
+                    textarea.style.position = 'fixed';
+                    textarea.style.opacity = '0';
+                    document.body.appendChild(textarea);
+                    textarea.select();
+                    const copied = document.execCommand('copy');
+                    textarea.remove();
+                    if (!copied) throw new Error('Clipboard permission unavailable.');
+                }
+                showToast('Copied', 'AI response copied to clipboard.');
+            } catch {
+                showToast('Copy unavailable', 'Select the response text and copy it manually.');
+            }
+        }
+
+        let toastTimer = null;
+        function showToast(title, msg) {
+            const box = document.getElementById('toastBox');
+            document.getElementById('toastTitle').textContent = title;
+            document.getElementById('toastMsg').textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(hideToast, 4000);
+        }
+
+        function hideToast() {
+            document.getElementById('toastBox').classList.add('hidden');
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

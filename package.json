@@ -1,0 +1,22 @@
+{
+  "name": "agrimind-nepal-ai",
+  "version": "11.0.0",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node scripts/check.js && node --check tailwind.config.js && node --check server/http.js && node --check server/validation.js && node --check server/ai.js && node --check server/user-rate-limiter.js && node --check api/assistant.js && node --check api/diagnose.js",
+    "build": "npm run css && npm run check",
+    "css": "tailwindcss -c tailwind.config.js -i assets/tailwind.input.css -o assets/tailwind.css --minify",
+    "db:migrate": "node scripts/migrate.js",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  },
+  "dependencies": {
+    "pg": "8.16.3"
+  }
+}
