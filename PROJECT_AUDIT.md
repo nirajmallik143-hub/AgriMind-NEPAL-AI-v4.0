@@ -1,6 +1,6 @@
 # AgriMind NEPAL AI — Project Audit
 
-**Audit date:** 2026-12-02  
+**Audit date:** 2026-12-02
 **Repository baseline:** `main` at `597e7da` (`Add files via upload`)
 
 ## Scope and baseline
