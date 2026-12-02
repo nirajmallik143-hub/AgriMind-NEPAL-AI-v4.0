@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriMind — Autonomous Agriculture for Nepal</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter & Noto Sans Devanagari for crisp Nepali typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Chart.js for Telemetry & Market Trends -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans Devanagari', 'sans-serif'],
+                    },
+                    colors: {
+                        emerald: {
+                            950: '#022c22',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom subtle scrollbar and smooth transitions */
+        body {
+            background-color: #090d0b;
+            color: #f3f4f6;
+            overflow-x: hidden;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f1713;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1f3328;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #10b981;
+        }
+        .glass-panel {
+            background: rgba(16, 24, 20, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(52, 211, 153, 0.14);
+        }
+        .pulse-dot {
+            animation: pulseGlow 2s infinite;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-black">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-40 glass-panel border-b border-emerald-900/50 px-4 py-3 sm:px-6">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand Identity -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-900/40">
+                    <i data-lucide="sprout" class="w-6 h-6 text-gray-950"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">AgriMind</h1>
+                        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">NEPAL AI v4.0</span>
+                    </div>
+                    <p class="text-xs text-emerald-400/80" data-i18n="subtitle">Autonomous Precision Agriculture</p>
+                </div>
+            </div>
+
+            <!-- Agro-Ecological Zone Selector & Language Toggle -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Zone Selector -->
+                <div class="relative">
+                    <select id="zoneSelector" onchange="switchZone(this.value)" class="appearance-none bg-emerald-950/80 text-emerald-200 text-xs sm:text-sm font-medium rounded-xl pl-3 pr-8 py-2 border border-emerald-700/50 focus:outline-none focus:border-emerald-400 cursor-pointer">
+                        <option value="terai">🌾 Terai Plains (Chitwan / Jhapa)</option>
+                        <option value="midhills" selected>⛰️ Mid-Hills (Kavre / Kaski)</option>
+                        <option value="himalaya">🏔️ High Himalaya (Mustang / Jumla)</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-emerald-400 absolute right-2.5 top-2.5 pointer-events-none"></i>
+                </div>
+
+                <!-- Language Toggle (EN / नेपाली) -->
+                <button id="langToggle" onclick="toggleLanguage()" class="px-3 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 text-xs sm:text-sm font-semibold text-amber-300 border border-amber-500/30 transition flex items-center gap-1.5 shadow-sm">
+                    <i data-lucide="languages" class="w-4 h-4"></i>
+                    <span id="langLabel">नेपाली</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Notification Banner / Toast Message Box -->
+    <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden max-w-sm glass-panel border-emerald-400/50 rounded-2xl p-4 shadow-2xl transition-all duration-300">
+        <div class="flex items-start gap-3">
+            <div class="p-2 rounded-xl bg-emerald-500/20 text-emerald-400">
+                <i data-lucide="bell-ring" class="w-5 h-5"></i>
+            </div>
+            <div class="flex-1">
+                <h4 id="toastTitle" class="text-sm font-bold text-white">System Update</h4>
+                <p id="toastMsg" class="text-xs text-gray-300 mt-0.5">Autonomous irrigation cycle calibrated.</p>
+            </div>
+            <button onclick="hideToast()" class="text-gray-400 hover:text-white">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Dashboard Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:px-6 space-y-6">
+
+        <!-- Live Autonomous Status & Telemetry Strip -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <!-- Soil Moisture -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-400" data-i18n="soilMoisture">Soil Moisture</span>
+                    <span class="p-1.5 rounded-lg bg-sky-500/15 text-sky-400"><i data-lucide="droplets" class="w-4 h-4"></i></span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="metricMoisture" class="text-2xl sm:text-3xl font-bold text-white">64%</span>
+                    <span id="metricMoistureStatus" class="text-xs text-emerald-400 font-medium">Optimal</span>
+                </div>
+                <div class="w-full bg-gray-800 h-1.5 rounded-full mt-3 overflow-hidden">
+                    <div id="barMoisture" class="bg-sky-400 h-full rounded-full transition-all duration-500" style="width: 64%"></div>
+                </div>
+            </div>
+
+            <!-- Soil NPK & pH -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-400" data-i18n="soilHealth">Soil pH & NPK</span>
+                    <span class="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-400"><i data-lucide="flask-conical" class="w-4 h-4"></i></span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="metricPh" class="text-2xl sm:text-3xl font-bold text-white">6.5</span>
+                    <span id="metricNpk" class="text-xs text-amber-300 font-medium">N:72 P:48 K:61</span>
+                </div>
+                <p id="metricSoilNote" class="text-[11px] text-gray-400 mt-2">Loamy Terrace • Balanced</p>
+            </div>
+
+            <!-- Microclimate & Altitude -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-400" data-i18n="microclimate">Microclimate</span>
+                    <span class="p-1.5 rounded-lg bg-amber-500/15 text-amber-400"><i data-lucide="cloud-sun" class="w-4 h-4"></i></span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span id="metricTemp" class="text-2xl sm:text-3xl font-bold text-white">21°C</span>
+                    <span id="metricAlt" class="text-xs text-gray-400 font-medium">1,420m ASL</span>
+                </div>
+                <p id="metricWeatherNote" class="text-[11px] text-emerald-400 mt-2">Clear • Low Frost Risk</p>
+            </div>
+
+            <!-- Autonomous Drone / Solar Pump Node -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-400" data-i18n="autoNode">Autonomous Node</span>
+                    <span class="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span> ACTIVE
+                    </span>
+                </div>
+                <div class="mt-3">
+                    <div class="text-sm font-bold text-white" id="nodeActionTitle">Solar Drip Standby</div>
+                    <p class="text-[11px] text-gray-400 mt-0.5" id="nodeBattery">Battery 96% • LoRaWAN Mesh</p>
+                </div>
+                <button onclick="triggerIrrigationCycle()" class="mt-2.5 w-full py-1.5 px-3 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                    <span data-i18n="pulseIrrigate">Pulse Smart Irrigation</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Primary Interactive Workspace: 2 Columns on Desktop -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Left Column (7 cols): AI Vision Crop Doctor + Autonomous Krishi Sahayak -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- 1. AI Vision Crop & Leaf Doctor (Gemini Multimodal) -->
+                <div class="glass-panel rounded-3xl p-5 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <div class="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-400">
+                                <i data-lucide="scan-line" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-bold text-white" data-i18n="visionTitle">AI Vision Crop & Soil Doctor</h2>
+                                <p class="text-xs text-gray-400" data-i18n="visionDesc">Upload leaf/crop photo for instant blight, pest & nutrient diagnosis</p>
+                            </div>
+                        </div>
+                        <span class="text-[11px] px-2.5 py-1 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Gemini Vision Engine</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                        <!-- Upload / Camera Dropzone -->
+                        <label for="cropImageInput" class="group relative flex flex-col items-center justify-center h-48 rounded-2xl border-2 border-dashed border-emerald-700/60 hover:border-emerald-400 bg-emerald-950/20 cursor-pointer transition overflow-hidden">
+                            <img id="cropPreviewImg" class="hidden w-full h-full object-cover" alt="Uploaded crop preview">
+                            <div id="uploadPlaceholder" class="flex flex-col items-center text-center p-4">
+                                <div class="w-11 h-11 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center mb-2 group-hover:scale-110 transition">
+                                    <i data-lucide="camera" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-xs font-semibold text-emerald-200" data-i18n="uploadBtn">Tap to Capture or Upload Leaf</span>
+                                <span class="text-[11px] text-gray-400 mt-1">Supports Paddy, Maize, Potato, Tomato, Cardamom</span>
+                            </div>
+                            <input id="cropImageInput" type="file" accept="image/*" class="hidden" onchange="handleCropImageUpload(event)">
+                        </label>
+
+                        <!-- Quick Sample Presets & Analyze Trigger -->
+                        <div class="space-y-3">
+                            <div class="text-xs font-semibold text-gray-300" data-i18n="quickScan">Or run instant AI diagnostic simulation:</div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="simulateCropScan('Late Blight on Solukhumbu Potato')" class="p-2.5 rounded-xl bg-gray-900/90 hover:bg-emerald-950/60 border border-gray-800 hover:border-emerald-600/50 text-left transition">
+                                    <div class="text-xs font-bold text-amber-300">🥔 Potato Blight</div>
+                                    <div class="text-[10px] text-gray-400">Phytophthora scan</div>
+                                </button>
+                                <button onclick="simulateCropScan('Fall Armyworm on Chitwan Maize')" class="p-2.5 rounded-xl bg-gray-900/90 hover:bg-emerald-950/60 border border-gray-800 hover:border-emerald-600/50 text-left transition">
+                                    <div class="text-xs font-bold text-emerald-300">🌽 Maize Pest</div>
+                                    <div class="text-[10px] text-gray-400">Spodoptera scan</div>
+                                </button>
+                                <button onclick="simulateCropScan('Rice Blast in Jhapa Paddy')" class="p-2.5 rounded-xl bg-gray-900/90 hover:bg-emerald-950/60 border border-gray-800 hover:border-emerald-600/50 text-left transition">
+                                    <div class="text-xs font-bold text-sky-300">🌾 Paddy Blast</div>
+                                    <div class="text-[10px] text-gray-400">Fungal leaf check</div>
+                                </button>
+                                <button onclick="simulateCropScan('Chirke Viral Disease in Ilam Cardamom')" class="p-2.5 rounded-xl bg-gray-900/90 hover:bg-emerald-950/60 border border-gray-800 hover:border-emerald-600/50 text-left transition">
+                                    <div class="text-xs font-bold text-rose-300">🌿 Alaichi (Cardamom)</div>
+                                    <div class="text-[10px] text-gray-400">Ilam cash crop</div>
+                                </button>
+                            </div>
+                            <button id="analyzeImageBtn" onclick="analyzeUploadedCrop()" disabled class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 disabled:bg-gray-800 disabled:text-gray-500 text-gray-950 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/30">
+                                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                                <span data-i18n="diagnoseBtn">Run Autonomous Diagnosis</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Diagnosis Output Panel -->
+                    <div id="diagnosisResultBox" class="hidden mt-4 p-4 rounded-2xl bg-gray-950/90 border border-emerald-500/30 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                                <i data-lucide="shield-check" class="w-4 h-4"></i> AI Agronomy Prescription
+                            </span>
+                            <button onclick="copyDiagnosis()" class="text-xs text-gray-400 hover:text-white flex items-center gap-1">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
+                            </button>
+                        </div>
+                        <div id="diagnosisContent" class="text-xs sm:text-sm text-gray-200 leading-relaxed whitespace-pre-line"></div>
+                    </div>
+                </div>
+
+                <!-- 2. Autonomous Krishi Sahayak (Gemini Live Grounded Agronomist) -->
+                <div class="glass-panel rounded-3xl p-5 sm:p-6 flex flex-col">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <div class="p-2.5 rounded-2xl bg-amber-500/20 text-amber-400">
+                                <i data-lucide="bot" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-bold text-white" data-i18n="advisorTitle">Krishi Sahayak — Autonomous Advisor</h2>
+                                <p class="text-xs text-gray-400" data-i18n="advisorDesc">Ask in Nepali or English about subsidies, seeds, organic Jholmol & weather</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Prompt Pills -->
+                    <div class="flex flex-wrap gap-2 mb-3">
+                        <button onclick="askQuickPrompt('How to prepare organic Jholmol bio-fertilizer for hill vegetables?')" class="text-xs px-3 py-1.5 rounded-full bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/40 transition">
+                            🧪 Jholmol Recipe
+                        </button>
+                        <button onclick="askQuickPrompt('नेपाल सरकारको कृषि अनुदान र सहुलियतपूर्ण कर्जा कसरी लिने?')" class="text-xs px-3 py-1.5 rounded-full bg-amber-950/60 hover:bg-amber-900/60 text-amber-300 border border-amber-700/40 transition">
+                            🇳🇵 सरकारी कृषि अनुदान
+                        </button>
+                        <button onclick="askQuickPrompt('Best high-yield off-season tomato farming setup in plastic tunnel for Mid-Hills?')" class="text-xs px-3 py-1.5 rounded-full bg-sky-950/60 hover:bg-sky-900/60 text-sky-300 border border-sky-700/40 transition">
+                            🍅 Tunnel Farming Plan
+                        </button>
+                    </div>
+
+                    <!-- Chat Feed -->
+                    <div id="chatFeed" class="h-60 overflow-y-auto rounded-2xl bg-gray-950/80 border border-gray-800/90 p-4 space-y-3 mb-3">
+                        <div class="flex items-start gap-2.5">
+                            <div class="w-7 h-7 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                                <i data-lucide="sprout" class="w-4 h-4"></i>
+                            </div>
+                            <div class="bg-gray-900 rounded-2xl rounded-tl-none p-3 text-xs sm:text-sm text-gray-200 border border-gray-800">
+                                नमस्ते किसान दाजुभाइ तथा दिदीबहिनीहरू! 🙏 I am <strong>AgriMind Sahayak</strong>. Ask me anything about soil nutrition, Kalimati market timing, Nepal government agricultural subsidies, or autonomous drip irrigation.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Input Form -->
+                    <form onsubmit="handleChatSubmit(event)" class="flex gap-2">
+                        <input id="chatInput" type="text" placeholder="Type your farming question (English / नेपाली)..." class="flex-1 bg-gray-950 border border-gray-700 focus:border-emerald-400 rounded-2xl px-4 py-3 text-xs sm:text-sm text-white placeholder-gray-500 focus:outline-none">
+                        <button type="submit" id="chatSendBtn" class="px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 shrink-0">
+                            <span data-i18n="askBtn">Ask AI</span>
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Column (5 cols): Kalimati Live Mandi Rates + Autonomous Farm Scheduler & Yield Chart -->
+            <div class="lg:col-span-5 space-y-6">
+
+                <!-- 1. Kalimati & Regional Mandi Market Intelligence -->
+                <div class="glass-panel rounded-3xl p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <div class="p-2.5 rounded-2xl bg-sky-500/20 text-sky-400">
+                                <i data-lucide="trending-up" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-bold text-white" data-i18n="marketTitle">Kalimati Wholesale Rates</h2>
+                                <p class="text-xs text-gray-400">Live NPR/kg & AI Sell-Timing Signal</p>
+                            </div>
+                        </div>
+                        <button onclick="refreshMarketPrices()" class="p-2 rounded-xl bg-gray-900 hover:bg-gray-800 text-gray-300 border border-gray-700 transition" title="Sync Mandi Feed">
+                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <div id="marketTable" class="space-y-2.5">
+                        <!-- Populated dynamically via JS -->
+                    </div>
+                </div>
+
+                <!-- 2. Autonomous Telemetry & Yield Projection Chart -->
+                <div class="glass-panel rounded-3xl p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h3 class="text-sm sm:text-base font-bold text-white" data-i18n="telemetryTitle">7-Day Soil Moisture & Yield Forecast</h3>
+                            <p class="text-xs text-gray-400">Autonomous sensor fusion vs traditional baseline</p>
+                        </div>
+                        <span class="text-xs font-bold text-emerald-400">+38% Yield</span>
+                    </div>
+                    <div class="h-48 w-full">
+                        <canvas id="telemetryChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 3. Autonomous Field Operations Checklist -->
+                <div class="glass-panel rounded-3xl p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                            <i data-lucide="cpu" class="w-4 h-4 text-emerald-400"></i>
+                            <span data-i18n="autoOpsTitle">Autonomous Drone & Valve Queue</span>
+                        </h3>
+                        <span class="text-[11px] text-emerald-400 font-semibold">Auto-Pilot ON</span>
+                    </div>
+                    <div id="opsQueue" class="space-y-2">
+                        <!-- Dynamic tasks -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer with MIT License & Copyright -->
+    <footer class="glass-panel border-t border-emerald-900/40 mt-10 py-5 px-4 sm:px-6">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-400">
+            <div class="flex items-center gap-2">
+                <span class="font-bold text-emerald-400">AgriMind — Autonomous Agriculture</span>
+                <span>•</span>
+                <span>Built for Nepali Farmers 🇳🇵</span>
+            </div>
+            <div class="flex items-center gap-3 font-mono text-[11px] text-gray-300">
+                <span class="px-2 py-0.5 rounded bg-gray-900 border border-gray-700">MIT License</span>
+                <span>©2026nirajmallik@hub</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Application Logic & Gemini API Integration -->
+    <script>
+        // ==========================================
+        // 1. STATE & NEPAL AGRO-ECOLOGICAL PROFILES
+        // ==========================================
+        const apiKey = ""; // Runtime-provided Gemini API key
+        let currentLang = 'en';
+        let currentZone = 'midhills';
+        let uploadedImageBase64 = null;
+        let uploadedImageMime = 'image/jpeg';
+        let telemetryChartInstance = null;
+
+        const zoneProfiles = {
+            terai: {
+                moisture: 71,
+                moistureStatus: 'High • Paddy Ready',
+                ph: '6.8',
+                npk: 'N:80 P:52 K:66',
+                soilNote: 'Alluvial Gangetic Loam • Chitwan/Jhapa',
+                temp: '29°C',
+                alt: '140m ASL',
+                weatherNote: 'Humid • Monsoon Watch',
+                nodeAction: 'Solar Canal Gate #2 Open',
+                battery: 'Battery 99% • 4G + LoRa',
+                crops: [
+                    { name: 'Chaite Dhan (Paddy)', nep: 'चैते धान', price: 42, trend: '+4.2%', signal: 'HOLD', color: 'emerald' },
+                    { name: 'Parwal (Pointed Gourd)', nep: 'परवल', price: 68, trend: '+7.5%', signal: 'SELL NOW', color: 'amber' },
+                    { name: 'Red Onion (Terai)', nep: 'रातो प्याज', price: 54, trend: '-1.8%', signal: 'STORE', color: 'sky' },
+                    { name: 'Banana (Malbhog)', nep: 'मालभोग केरा', price: 95, trend: '+3.1%', signal: 'SELL NOW', color: 'amber' }
+                ],
+                ops: [
+                    { time: '06:00 AM', task: 'Automated solar pump paddy flood check', status: 'Completed' },
+                    { time: '04:30 PM', task: 'Drone NDVI multispectral scan (Block B)', status: 'Scheduled' },
+                    { time: '07:00 PM', task: 'Soil EC & Nitrogen telemetry sync', status: 'Active' }
+                ]
+            },
+            midhills: {
+                moisture: 64,
+                moistureStatus: 'Optimal • Terrace',
+                ph: '6.5',
+                npk: 'N:72 P:48 K:61',
+                soilNote: 'Loamy Terrace • Kavre/Kaski',
+                temp: '21°C',
+                alt: '1,420m ASL',
+                weatherNote: 'Clear • Low Frost Risk',
+                nodeAction: 'Plastic Tunnel Drip Standby',
+                battery: 'Battery 96% • LoRaWAN Mesh',
+                crops: [
+                    { name: 'Tunnel Tomato (Srijana)', nep: 'सिर्जना गोलभेडा', price: 75, trend: '+9.4%', signal: 'SELL NOW', color: 'amber' },
+                    { name: 'Local Cauliflower', nep: 'स्थानीय काउली', price: 58, trend: '+2.6%', signal: 'HOLD', color: 'emerald' },
+                    { name: 'Akabare Chili', nep: 'अकबरे खुर्सानी', price: 240, trend: '+12.0%', signal: 'PEAK PRICE', color: 'amber' },
+                    { name: 'Ginger (Aduwa)', nep: 'अदुवा', price: 135, trend: '+1.5%', signal: 'HOLD', color: 'emerald' }
+                ],
+                ops: [
+                    { time: '07:15 AM', task: 'Polyhouse micro-misting (RH 68%)', status: 'Completed' },
+                    { time: '02:00 PM', task: 'Jholmol bio-fertigation drip pulse', status: 'Active' },
+                    { time: '06:30 PM', task: 'Thermal curtain auto-close trigger', status: 'Scheduled' }
+                ]
+            },
+            himalaya: {
+                moisture: 52,
+                moistureStatus: 'Moderate • Frost Guard',
+                ph: '6.2',
+                npk: 'N:65 P:55 K:70',
+                soilNote: 'Sandy Alpine Silt • Mustang/Jumla',
+                temp: '9°C',
+                alt: '2,850m ASL',
+                weatherNote: 'Crisp • Night Frost Alert',
+                nodeAction: 'Anti-Frost Heater Valve Armed',
+                battery: 'Battery 91% • Satellite Link',
+                crops: [
+                    { name: 'Mustang Red Apple', nep: 'मुस्ताङ स्याउ', price: 190, trend: '+6.8%', signal: 'SELL NOW', color: 'amber' },
+                    { name: 'Jumli Marsi Rice', nep: 'जुम्ली मार्सी चामल', price: 220, trend: '+4.0%', signal: 'HOLD', color: 'emerald' },
+                    { name: 'Buckwheat (Phapar)', nep: 'तिते फापर', price: 115, trend: '+5.2%', signal: 'HOLD', color: 'emerald' },
+                    { name: 'Alpine Seed Potato', nep: 'लेकाली आलु', price: 62, trend: '+8.1%', signal: 'SELL NOW', color: 'amber' }
+                ],
+                ops: [
+                    { time: '05:30 AM', task: 'Orchard anti-frost sprinkler pulse', status: 'Completed' },
+                    { time: '01:00 PM', task: 'Solar greenhouse thermal storage check', status: 'Active' },
+                    { time: '08:00 PM', task: 'Sub-zero wind chill sensor watch', status: 'Scheduled' }
+                ]
+            }
+        };
+
+        const i18n = {
+            en: {
+                subtitle: 'Autonomous Precision Agriculture',
+                soilMoisture: 'Soil Moisture',
+                soilHealth: 'Soil pH & NPK',
+                microclimate: 'Microclimate',
+                autoNode: 'Autonomous Node',
+                pulseIrrigate: 'Pulse Smart Irrigation',
+                visionTitle: 'AI Vision Crop & Soil Doctor',
+                visionDesc: 'Upload leaf/crop photo for instant blight, pest & nutrient diagnosis',
+                uploadBtn: 'Tap to Capture or Upload Leaf',
+                quickScan: 'Or run instant AI diagnostic simulation:',
+                diagnoseBtn: 'Run Autonomous Diagnosis',
+                advisorTitle: 'Krishi Sahayak — Autonomous Advisor',
+                advisorDesc: 'Ask in Nepali or English about subsidies, seeds, organic Jholmol & weather',
+                askBtn: 'Ask AI',
+                marketTitle: 'Kalimati Wholesale Rates',
+                telemetryTitle: '7-Day Soil Moisture & Yield Forecast',
+                autoOpsTitle: 'Autonomous Drone & Valve Queue'
+            },
+            ne: {
+                subtitle: 'स्वायत्त आधुनिक कृषि प्रणाली (नेपाल)',
+                soilMoisture: 'माटोको चिस्यान',
+                soilHealth: 'माटोको pH र NPK',
+                microclimate: 'सूक्ष्म हावापानी',
+                autoNode: 'स्वायत्त नियन्त्रण',
+                pulseIrrigate: 'स्मार्ट सिँचाइ सुरु गर्नुहोस्',
+                visionTitle: 'AI बाली तथा रोग पहिचान डाक्टर',
+                visionDesc: 'पात वा बालीको फोटो खिचेर तुरुन्त रोग र उपचार पत्ता लगाउनुहोस्',
+                uploadBtn: 'पातको फोटो अपलोड वा खिच्नुहोस्',
+                quickScan: 'वा तुरुन्त नमूना परीक्षण गर्नुहोस्:',
+                diagnoseBtn: 'AI रोग पहिचान गर्नुहोस्',
+                advisorTitle: 'कृषि सहायक — स्वायत्त सल्लाहकार',
+                advisorDesc: 'अनुदान, बीउ, झोलमल र मौसमबारे नेपाली वा अंग्रेजीमा सोध्नुहोस्',
+                askBtn: 'सोध्नुहोस्',
+                marketTitle: 'कालीमाटी थोक बजार मूल्य',
+                telemetryTitle: '७-दिने चिस्यान र उत्पादन प्रक्षेपण',
+                autoOpsTitle: 'स्वायत्त ड्रोन र सिँचाइ तालिका'
+            }
+        };
+
+        // ==========================================
+        // 2. INITIALIZATION & UI RENDERING
+        // ==========================================
+        window.onload = function() {
+            lucide.createIcons();
+            renderZoneData();
+            initTelemetryChart();
+        };
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'en' ? 'ne' : 'en';
+            document.getElementById('langLabel').textContent = currentLang === 'en' ? 'नेपाली' : 'English';
+            
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18n[currentLang][key]) {
+                    el.textContent = i18n[currentLang][key];
+                }
+            });
+
+            showToast(
+                currentLang === 'ne' ? 'भाषा परिवर्तन भयो' : 'Language Switched',
+                currentLang === 'ne' ? 'अब नेपाली भाषामा कृषि जानकारी देखाइनेछ।' : 'Interface switched to English.'
+            );
+        }
+
+        function switchZone(zoneKey) {
+            currentZone = zoneKey;
+            renderZoneData();
+            updateChartData();
+            showToast('Agro-Zone Calibrated', `Switched telemetry to ${zoneProfiles[zoneKey].soilNote}`);
+        }
+
+        function renderZoneData() {
+            const z = zoneProfiles[currentZone];
+            document.getElementById('metricMoisture').textContent = `${z.moisture}%`;
+            document.getElementById('metricMoistureStatus').textContent = z.moistureStatus;
+            document.getElementById('barMoisture').style.width = `${z.moisture}%`;
+            document.getElementById('metricPh').textContent = z.ph;
+            document.getElementById('metricNpk').textContent = z.npk;
+            document.getElementById('metricSoilNote').textContent = z.soilNote;
+            document.getElementById('metricTemp').textContent = z.temp;
+            document.getElementById('metricAlt').textContent = z.alt;
+            document.getElementById('metricWeatherNote').textContent = z.weatherNote;
+            document.getElementById('nodeActionTitle').textContent = z.nodeAction;
+            document.getElementById('nodeBattery').textContent = z.battery;
+
+            // Render Kalimati Market Rows
+            const marketContainer = document.getElementById('marketTable');
+            marketContainer.innerHTML = z.crops.map(crop => {
+                const badgeClass = crop.color === 'amber' 
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' 
+                    : crop.color === 'sky' 
+                    ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+                return `
+                    <div class="flex items-center justify-between p-3 rounded-2xl bg-gray-950/75 border border-gray-800/80 hover:border-emerald-700/50 transition">
+                        <div>
+                            <div class="text-xs sm:text-sm font-bold text-white">${crop.name} <span class="text-gray-400 font-normal">(${crop.nep})</span></div>
+                            <div class="text-[11px] text-emerald-400 font-medium mt-0.5">24h Trend: ${crop.trend}</div>
+                        </div>
+                        <div class="text-right flex items-center gap-3">
+                            <div>
+                                <div class="text-sm sm:text-base font-extrabold text-white">रू ${crop.price}</div>
+                                <div class="text-[10px] text-gray-400">per kg</div>
+                            </div>
+                            <span class="text-[10px] font-bold px-2.5 py-1 rounded-full border ${badgeClass}">${crop.signal}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Render Autonomous Ops Queue
+            const opsContainer = document.getElementById('opsQueue');
+            opsContainer.innerHTML = z.ops.map(op => {
+                const statusBadge = op.status === 'Completed'
+                    ? 'text-gray-400 bg-gray-800'
+                    : op.status === 'Active'
+                    ? 'text-emerald-300 bg-emerald-500/20 border border-emerald-500/40'
+                    : 'text-amber-300 bg-amber-500/15';
+                return `
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-gray-950/70 border border-gray-800/70 text-xs">
+                        <div class="flex items-center gap-2.5">
+                            <span class="font-mono text-[11px] text-emerald-400 font-semibold">${op.time}</span>
+                            <span class="text-gray-200">${op.task}</span>
+                        </div>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${statusBadge}">${op.status}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function triggerIrrigationCycle() {
+            const z = zoneProfiles[currentZone];
+            z.moisture = Math.min(92, z.moisture + 6);
+            document.getElementById('metricMoisture').textContent = `${z.moisture}%`;
+            document.getElementById('barMoisture').style.width = `${z.moisture}%`;
+            document.getElementById('nodeActionTitle').textContent = 'Pulsing Drip Valves (15m)...';
+            showToast('Autonomous Irrigation Triggered', `Solar micro-valves opened for ${z.soilNote}. Moisture rising to ${z.moisture}%.`);
+        }
+
+        function refreshMarketPrices() {
+            const z = zoneProfiles[currentZone];
+            z.crops.forEach(c => {
+                const delta = Math.floor(Math.random() * 5) - 2;
+                c.price = Math.max(20, c.price + delta);
+            });
+            renderZoneData();
+            showToast('Kalimati Mandi Synced', 'Latest wholesale prices updated from Kathmandu & regional collection centers.');
+        }
+
+        // ==========================================
+        // 3. CHART.JS TELEMETRY VISUALIZATION
+        // ==========================================
+        function initTelemetryChart() {
+            const ctx = document.getElementById('telemetryChart').getContext('2d');
+            telemetryChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'],
+                    datasets: [
+                        {
+                            label: 'AgriMind Moisture (%)',
+                            data: [62, 65, 64, 67, 66, 68, 65],
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                            borderWidth: 2.5,
+                            tension: 0.4,
+                            fill: true
+                        },
+                        {
+                            label: 'Yield Index',
+                            data: [70, 74, 79, 83, 88, 92, 96],
+                            borderColor: '#f59e0b',
+                            borderWidth: 2,
+                            borderDash: [4, 4],
+                            tension: 0.4,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#9ca3af', font: { size: 11 } }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#6b7280', font: { size: 10 } },
+                            grid: { color: 'rgba(255,255,255,0.04)' }
+                        },
+                        y: {
+                            ticks: { color: '#6b7280', font: { size: 10 } },
+                            grid: { color: 'rgba(255,255,255,0.04)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChartData() {
+            if (!telemetryChartInstance) return;
+            const base = zoneProfiles[currentZone].moisture;
+            telemetryChartInstance.data.datasets[0].data = [
+                base - 2, base + 1, base, base + 3, base + 2, base + 4, base + 1
+            ];
+            telemetryChartInstance.update();
+        }
+
+        // ==========================================
+        // 4. GEMINI API INTEGRATION (VISION + TEXT)
+        // ==========================================
+        async function callGeminiWithBackoff(payload) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            const delays = [1000, 2000, 4000];
+
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const data = await response.json();
+                    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (text) return text;
+                    throw new Error('Empty model response');
+                } catch (err) {
+                    if (attempt === delays.length) throw err;
+                    await new Promise(res => setTimeout(res, delays[attempt]));
+                }
+            }
+        }
+
+        // Image Upload Handling
+        function handleCropImageUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            uploadedImageMime = file.type || 'image/jpeg';
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const dataUrl = e.target.result;
+                uploadedImageBase64 = dataUrl.split(',')[1];
+                const preview = document.getElementById('cropPreviewImg');
+                preview.src = dataUrl;
+                preview.classList.remove('hidden');
+                document.getElementById('uploadPlaceholder').classList.add('hidden');
+                document.getElementById('analyzeImageBtn').disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Analyze Uploaded Crop Photo with Gemini Multimodal
+        async function analyzeUploadedCrop() {
+            if (!uploadedImageBase64) return;
+            const btn = document.getElementById('analyzeImageBtn');
+            const resultBox = document.getElementById('diagnosisResultBox');
+            const contentDiv = document.getElementById('diagnosisContent');
+
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Analyzing Leaf Cellular Health...`;
+            lucide.createIcons();
+
+            resultBox.classList.remove('hidden');
+            contentDiv.textContent = 'Scanning chlorophyll signature, fungal lesions, and nutrient deficiency patterns...';
+
+            const systemInstruction = "You are AgriMind Vision AI, an expert Nepali plant pathologist. Diagnose the uploaded crop image concisely with: 1) Likely Disease/Pest/Deficiency, 2) Organic Treatment (including local Nepali bio-remedies like Jholmol, Neem, Trichoderma), 3) Safe Chemical fallback if severe, and 4) Prevention tip. Include key terms in Nepali Devanagari alongside English.";
+
+            try {
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: `Analyze this crop image from the ${zoneProfiles[currentZone].soilNote} region of Nepal.` },
+                            { inlineData: { mimeType: uploadedImageMime, data: uploadedImageBase64 } }
+                        ]
+                    }],
+                    systemInstruction: { parts: [{ text: systemInstruction }] }
+                };
+                const reply = await callGeminiWithBackoff(payload);
+                contentDiv.textContent = reply;
+            } catch (e) {
+                contentDiv.textContent = "⚠️ Live AI connection unavailable in offline preview. Fallback Protocol: Isolate affected leaves, apply 1:5 diluted Jholmol + Trichoderma viride bio-fungicide, and reduce overhead irrigation.";
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i> <span>${i18n[currentLang].diagnoseBtn}</span>`;
+                lucide.createIcons();
+            }
+        }
+
+        // Preset Crop Scan Simulation via Gemini
+        async function simulateCropScan(scenario) {
+            const resultBox = document.getElementById('diagnosisResultBox');
+            const contentDiv = document.getElementById('diagnosisContent');
+            resultBox.classList.remove('hidden');
+            contentDiv.textContent = `Running autonomous diagnostic model for: ${scenario}...`;
+
+            const prompt = `Provide a concise, practical field action plan for a Nepali farmer dealing with: ${scenario}. Include: 1) Immediate Organic Remedy (Jholmol/Neem/Bio-control), 2) Recommended NARC-approved dosage if needed, 3) Autonomous irrigation adjustment. Keep it under 140 words with helpful Nepali terms.`;
+
+            try {
+                const payload = {
+                    contents: [{ parts: [{ text: prompt }] }],
+                    systemInstruction: { parts: [{ text: "You are AgriMind, an autonomous precision agriculture AI built for Nepali farmers." }] }
+                };
+                const reply = await callGeminiWithBackoff(payload);
+                contentDiv.textContent = reply;
+            } catch (e) {
+                contentDiv.textContent = `Diagnostic Protocol (${scenario}):\n• Immediately prune lower infected foliage and improve airflow.\n• Spray fermented Jholmol (1L in 5L water) + Trichoderma bio-agent early morning.\n• Switch autonomous drip node to root-zone pulse mode to keep foliage dry.`;
+            }
+        }
+
+        // Krishi Sahayak Chat Handler
+        function askQuickPrompt(text) {
+            document.getElementById('chatInput').value = text;
+            handleChatSubmit(new Event('submit'));
+        }
+
+        async function handleChatSubmit(event) {
+            event.preventDefault();
+            const input = document.getElementById('chatInput');
+            const query = input.value.trim();
+            if (!query) return;
+
+            appendChatMessage('user', query);
+            input.value = '';
+
+            const loadingId = appendChatMessage('ai', 'Thinking with Nepal Agro-Intelligence...');
+            const zoneContext = zoneProfiles[currentZone];
+
+            const systemPrompt = `You are AgriMind Krishi Sahayak, an autonomous agriculture AI assistant for Nepali farmers. Current farmer zone: ${zoneContext.soilNote} (${zoneContext.alt}, Temp ${zoneContext.temp}, Soil pH ${zoneContext.ph}). Answer clearly, empathetically, and practically. If the user asks in Nepali, reply primarily in clear Nepali (Devanagari). Keep answers concise and actionable.`;
+
+            try {
+                const payload = {
+                    contents: [{ parts: [{ text: query }] }],
+                    tools: [{ "google_search": {} }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] }
+                };
+                const reply = await callGeminiWithBackoff(payload);
+                updateChatMessage(loadingId, reply);
+            } catch (e) {
+                updateChatMessage(loadingId, "नमस्ते! For your current zone (" + zoneContext.soilNote + "), maintain soil moisture around 60–65%, apply well-decomposed compost enriched with Trichoderma, and check your local municipality Krishi Shakha (कृषि शाखा) for 50%–75% subsidy grants on plastic tunnels and drip kits.");
+            }
+        }
+
+        function appendChatMessage(sender, text) {
+            const feed = document.getElementById('chatFeed');
+            const id = 'msg-' + Date.now() + Math.random().toString(36).slice(2, 6);
+            const wrapper = document.createElement('div');
+
+            if (sender === 'user') {
+                wrapper.className = 'flex justify-end';
+                wrapper.innerHTML = `
+                    <div class="max-w-[85%] bg-emerald-600/30 border border-emerald-500/40 text-emerald-50 rounded-2xl rounded-tr-none px-3.5 py-2.5 text-xs sm:text-sm">
+                        ${escapeHtml(text)}
+                    </div>
+                `;
+            } else {
+                wrapper.className = 'flex items-start gap-2.5';
+                wrapper.innerHTML = `
+                    <div class="w-7 h-7 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                        <i data-lucide="sprout" class="w-4 h-4"></i>
+                    </div>
+                    <div id="${id}" class="max-w-[88%] bg-gray-900 rounded-2xl rounded-tl-none p-3 text-xs sm:text-sm text-gray-200 border border-gray-800 whitespace-pre-line leading-relaxed">
+                        ${escapeHtml(text)}
+                    </div>
+                `;
+            }
+
+            feed.appendChild(wrapper);
+            feed.scrollTop = feed.scrollHeight;
+            lucide.createIcons();
+            return id;
+        }
+
+        function updateChatMessage(id, newText) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.textContent = newText;
+                const feed = document.getElementById('chatFeed');
+                feed.scrollTop = feed.scrollHeight;
+            }
+        }
+
+        // ==========================================
+        // 5. UTILITY HELPERS
+        // ==========================================
+        function copyDiagnosis() {
+            const text = document.getElementById('diagnosisContent').textContent;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast('Copied to Clipboard', 'Agronomy prescription copied for sharing.');
+        }
+
+        let toastTimer = null;
+        function showToast(title, msg) {
+            const box = document.getElementById('toastBox');
+            document.getElementById('toastTitle').textContent = title;
+            document.getElementById('toastMsg').textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(hideToast, 4000);
+        }
+
+        function hideToast() {
+            document.getElementById('toastBox').classList.add('hidden');
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
