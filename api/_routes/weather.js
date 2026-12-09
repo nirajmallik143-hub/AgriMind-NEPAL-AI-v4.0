@@ -1,7 +1,7 @@
 'use strict';
 
-const { consumeRateLimit, isSameOrigin, sendJson, setCommonHeaders } = require('../server/http');
-const { getWeather, WEATHER_LOCATIONS } = require('../server/providers');
+const { consumeRateLimit, isSameOrigin, sendJson, setCommonHeaders } = require('../../server/http');
+const { getWeather, WEATHER_LOCATIONS } = require('../../server/providers');
 
 module.exports = async function weatherHandler(req, res) {
     setCommonHeaders(res);

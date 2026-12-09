@@ -1,7 +1,7 @@
 'use strict';
 
-const { consumeRateLimit, isSameOrigin, readJsonBody, sendJson, setCommonHeaders } = require('../server/http');
-const { calculateYieldScenario, validateYieldInput } = require('../server/planning');
+const { consumeRateLimit, isSameOrigin, readJsonBody, sendJson, setCommonHeaders } = require('../../server/http');
+const { calculateYieldScenario, validateYieldInput } = require('../../server/planning');
 
 module.exports = function yieldScenarioHandler(req, res) {
     setCommonHeaders(res);

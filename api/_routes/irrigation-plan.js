@@ -1,7 +1,7 @@
 'use strict';
 
-const { consumeRateLimit, isSameOrigin, readJsonBody, sendJson, setCommonHeaders } = require('../server/http');
-const { calculateIrrigationPlan, validateIrrigationInput } = require('../server/planning');
+const { consumeRateLimit, isSameOrigin, readJsonBody, sendJson, setCommonHeaders } = require('../../server/http');
+const { calculateIrrigationPlan, validateIrrigationInput } = require('../../server/planning');
 
 module.exports = function irrigationPlanHandler(req, res) {
     setCommonHeaders(res);

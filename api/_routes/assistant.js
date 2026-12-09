@@ -1,7 +1,7 @@
 'use strict';
 
-const { buildAssistantPayload, createAiHandler } = require('../server/ai');
-const { validateAssistantPayload } = require('../server/validation');
+const { buildAssistantPayload, createAiHandler } = require('../../server/ai');
+const { validateAssistantPayload } = require('../../server/validation');
 
 module.exports = createAiHandler({
     endpoint: '/api/assistant',

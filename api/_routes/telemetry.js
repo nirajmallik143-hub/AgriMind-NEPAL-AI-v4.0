@@ -1,11 +1,11 @@
 'use strict';
 
-const database = require('../server/db');
-const { createAuthService, readSessionToken } = require('../server/auth');
-const { checkRateLimit, guardRequest, handleApiError, parseBody } = require('../server/api-utils');
-const { sendJson, setCommonHeaders } = require('../server/http');
-const { createSensorService, DEVICE_TOKEN_PATTERN } = require('../server/sensor-service');
-const { validateTelemetryPayload, validateTelemetryQuery } = require('../server/telemetry-validation');
+const database = require('../../server/db');
+const { createAuthService, readSessionToken } = require('../../server/auth');
+const { checkRateLimit, guardRequest, handleApiError, parseBody } = require('../../server/api-utils');
+const { sendJson, setCommonHeaders } = require('../../server/http');
+const { createSensorService, DEVICE_TOKEN_PATTERN } = require('../../server/sensor-service');
+const { validateTelemetryPayload, validateTelemetryQuery } = require('../../server/telemetry-validation');
 
 const authService = createAuthService(database);
 const sensorService = createSensorService(database);
