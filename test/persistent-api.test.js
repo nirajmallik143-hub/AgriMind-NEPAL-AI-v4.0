@@ -2,11 +2,11 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const alertsHandler = require('../api/alerts');
-const devicesHandler = require('../api/devices');
-const farmsHandler = require('../api/farms');
-const sessionHandler = require('../api/auth/session');
-const telemetryHandler = require('../api/telemetry');
+const alertsHandler = require('../api/_routes/alerts');
+const devicesHandler = require('../api/_routes/devices');
+const farmsHandler = require('../api/_routes/farms');
+const sessionHandler = require('../api/_routes/auth/session');
+const telemetryHandler = require('../api/_routes/telemetry');
 
 function request(method, { body, query = {}, headers = {} } = {}) {
     return {
