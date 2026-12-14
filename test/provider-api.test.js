@@ -2,9 +2,9 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const elevationHandler = require('../api/elevation');
-const marketHandler = require('../api/market');
-const weatherHandler = require('../api/weather');
+const elevationHandler = require('../api/_routes/elevation');
+const marketHandler = require('../api/_routes/market');
+const weatherHandler = require('../api/_routes/weather');
 
 function makeRequest(query = {}) {
     return {
